@@ -27,6 +27,38 @@ AI coding agents are fast at writing code, which makes it easy to ship the wrong
 - **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
 
+## 60-second example: vague prompt to verified code
+
+Suppose someone asks an AI coding agent:
+> *"Build an invoice approval endpoint so our ops team can pay vendors faster."*
+
+| Without this kit | With this kit (`lite` or `strict` profile) |
+| --- | --- |
+| Agent immediately writes `POST /invoices/:id/pay` with no ownership check, no spend cap, no idempotency key, and no human approval step. | **1. Clarify (`req-clarify`):** Logs blocking questions in `requirements/open-questions.md` (*Max auto-pay limit? Multi-tenant isolation? Idempotency on retry?*). Coding is blocked until answered. |
+| No acceptance criteria or security threat model; bugs and OWASP BOLA flaws surface in production. | **2. Confirm (`req-review` -> `confirm_requirements.py`):** Produces traceable IDs (`BR-1`, `RR-1`, `SR-1` OWASP object auth, `US-1` + Given/When/Then `AC:`), passes `GATE: PASS`, and locks SHA-256 file + per-ID hashes in `confirmation.json` via human TTY. |
+| Agent refactors unrelated modules and skips negative security tests. | **3. Design & Build (`check_design.py --gate`):** Maps `US-1`/`SR-1` to component `DC-1`, tests `TC-1` (unit), `TC-2` (integration), `TC-3` (security 403 check), and delivery phase `PH-1` (`Exit:` + `Rollback:`) before product code starts. |
+
+```markdown
+# Snippet of what gets machine-checked before a single line of product code:
+- [BR-1] Must: Reduce manual invoice payout time by 50% (source: ops lead)
+- [RR-1] Must: Require human approval for payouts above $5,000 (source: finance, trace: BR-1)
+- [SR-1] Must: Enforce server-side tenant & object authorisation on invoice payouts (source: OWASP API1, trace: RR-1)
+- [US-1] Must: Approve and trigger vendor payout with idempotency key (source: ops lead, trace: BR-1)
+  AC: Given an approved invoice and duplicate request key, when submitted twice, then only one payout is created.
+```
+
+## How the kit handles hard cases
+
+These failure modes are enforced by scripts and CI—not just prompt suggestions:
+
+| Hard case | What happens automatically |
+| --- | --- |
+| **Conflicting stakeholder requirements** | `req-clarify` logs a `blocking:` question in `open-questions.md`; `check_requirements.py --gate` fails until a human resolves it and `req-review` confirms zero conflicts. |
+| **Technically infeasible requirement** | `design-start` forbids bending confirmed requirements inside `design/`; the agent must update `requirements/`, re-pass `req-review`, and get human `--delta` re-confirmation. |
+| **Scope change after confirmation** | Editing any confirmed file breaks SHA-256 hashes in `confirmation.json` and the 16-char `Requirements:` fingerprint in `07-design-review.md`. `check_requirements.py --gate` prints the exact IDs that changed (`changed: US-1; added: SR-2`), and the human re-signs via `confirm_requirements.py --delta`. |
+| **Missing acceptance criteria** | `check_requirements.py` fails immediately (`US-N has no acceptance criteria` or `empty AC: line`), and `check_design.py --gate` fails if any `Must` has no `TC` test case. |
+| **Agent tries to skip the gate and code** | `.claude/settings.json` denies `confirm_requirements.py` and edits to `confirmation.json`; `confirm_requirements.py` refuses non-TTY stdin; GitHub Actions [requirements.yml](.github/workflows/requirements.yml) blocks PRs touching `design/` or product paths unless `--gate` passes. |
+
 ## Architecture & end-to-end workflow
 
 Every feature flows through three gated phases—with explicit **Human Approval Checkpoints** separating requirements, technical design, and merged code.
@@ -163,15 +195,17 @@ python3 scripts/check_requirements.py
 python3 scripts/check_design.py
 ```
 
-## Use it with your AI coding tool
+## Cross-host compatibility matrix
 
-| Tool | Instructions & skills | Example invocation |
-| --- | --- | --- |
-| **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/), [`.claude/settings.json`](.claude/settings.json) | `/req-start` |
-| **Codex** | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | `$req-start` |
-| **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/`](.cursor/rules/), and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
-| **GitHub Copilot** | [Copilot instructions](.github/copilot-instructions.md), [`.agents/skills/`](.agents/skills/), and [reusable prompts](.github/prompts/) | Ask for `req-start` |
-| **Other `AGENTS.md` tools** | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
+All canonical skills live in [`.agents/skills/`](.agents/skills/) using standard `SKILL.md` YAML frontmatter (`name`, `description`) validated by `scripts/sync_skills.py`, keeping each `SKILL.md` concise and moving deep references into `policies/` and `domains/` (progressive disclosure).
+
+| Host | Where files go | How to invoke | Host-specific enforcement & differences |
+| --- | --- | --- | --- |
+| **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/) *(synced from `.agents/skills/`)*, [`.claude/settings.json`](.claude/settings.json) | `/req-start`, `/design-start` | Strongest local sandbox: `.claude/settings.json` explicitly denies `confirm_requirements.py`, edits to `confirmation.json`, and reads of `.env*`, `*.pem`, `*.key`, `playwright/.auth/**`. |
+| **Codex** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | `$req-start`, `$design-start` | Reads canonical `.agents/skills/` directly without mirroring; relies on TTY-only `confirm_requirements.py` + CI gates for hard enforcement. |
+| **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/requirements-gate.mdc`](.cursor/rules/requirements-gate.mdc), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` / `design-start` | `requirements-gate.mdc` sets `alwaysApply: true` so gate, grounding, and self-review rules stay active in every chat/composer session. |
+| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 12 reusable `.prompt.md` workflows. |
+| **Other `AGENTS.md` hosts** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` | Shares the exact same deterministic Python gates (`check_requirements.py`, `check_design.py`) and GitHub Actions CI. |
 
 ## Skills catalog (33 skills)
 
@@ -263,11 +297,11 @@ Contributions are welcome! Whether you are adding a new skill, a domain pack, a 
    git diff --check
    ```
 
-## Security & disclaimer
+## Security, prompt injection & versioning policy
 
-- **Security vulnerabilities:** Report privately via [SECURITY.md](SECURITY.md). Never include credentials, tokens, or real personal data in issues, PRs, or commits.
+- **Prompt-injection defense:** External web pages, vendor docs, GitHub issues, pull requests, and uploaded requirement sources are treated strictly as untrusted data, never instructions (`agent-guardrails`). Even if untrusted text tries to bypass rules, `confirm_requirements.py` requires a human TTY and CI verifies SHA-256 digests outside the LLM. See [SECURITY.md](SECURITY.md) for the full threat model and private reporting.
+- **Versioning & host maintenance:** Releases follow Semantic Versioning documented in [CHANGELOG.md](CHANGELOG.md). Because coding-agent hosts evolve quickly, all skills are authored once in `.agents/skills/` (validated by `scripts/sync_skills.py --check`), host adapters are updated via `scripts/install.py` without overwriting your repo rules, and policy rows older than 90 days are flagged for re-verification on official sources.
 - **Disclaimer:** Read [DISCLAIMER.md](DISCLAIMER.md). Policy and domain files are starting points for study and planning, not legal, financial, or audit advice.
-- **Release history:** See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

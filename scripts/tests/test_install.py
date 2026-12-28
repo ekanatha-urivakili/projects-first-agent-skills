@@ -46,6 +46,8 @@ class InstallTests(unittest.TestCase):
             actions = installer.install(target)
             self.assertIn("MERGE AGENTS.md", actions)
             self.assertIn("MERGE .claude/settings.json", actions)
+            self.assertIn("CREATE requirements/open-questions.md", actions)
+            self.assertTrue((target / "requirements/open-questions.md").exists())
 
             agents_text = (target / "AGENTS.md").read_text(encoding="utf-8")
             self.assertTrue(agents_text.startswith("# My Repo Rules\nKeep it fast."))

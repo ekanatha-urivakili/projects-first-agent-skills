@@ -153,15 +153,15 @@ def install(target, source=ROOT, dry_run=False):
             if not dry_run:
                 shutil.copy2(src_wf, dst_wf)
 
-    # 3. Ensure requirements/ directory exists (never overwrite existing requirement files)
-    req_readme = "requirements/README.md"
-    src_req_readme = source / req_readme
-    dst_req_readme = target / req_readme
-    if src_req_readme.exists() and not dst_req_readme.exists():
-        record("CREATE", req_readme)
+    # 3. Ensure requirements/open-questions.md starter exists (never overwrite existing files)
+    req_starter = "requirements/open-questions.md"
+    src_req_starter = source / req_starter
+    dst_req_starter = target / req_starter
+    if src_req_starter.exists() and not dst_req_starter.exists():
+        record("CREATE", req_starter)
         if not dry_run:
-            dst_req_readme.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src_req_readme, dst_req_readme)
+            dst_req_starter.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_req_starter, dst_req_starter)
 
     # 4. Merge markdown instruction files safely
     for rel_md in MERGE_MD_FILES:
