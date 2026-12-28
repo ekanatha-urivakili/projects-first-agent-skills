@@ -12,7 +12,7 @@ description: Review impact, architecture, data, deployment, test and delivery pl
    - **Lawful**: personal data, retention and suppliers match `requirements/04-compliance.md` and `04-integrations.md`.
    - **Runs**: every variable has a home and an owner; rollback is possible at each phase; cost is under the ceiling.
    - **Testable**: each `Expect:` could fail. Performance tests name load, data and pass mark.
-   - **Not too much**: nothing is built that no requirement asks for.
+   - **Not too much**: nothing is built that no requirement asks for; every adopted system design concept (caching, queues, sharding, RBAC, new UI library) has a concrete bottleneck or requirement behind it (`policies/system-design.md`, `policies/frontend-ui.md`).
 3. Write `design/07-design-review.md`:
    - Findings, most serious first: `severity | file and ID | what goes wrong | fix`, with the severities in `agent-self-review`. Fix every Major, High and Medium, then review again.
    - `Requirements: <fingerprint>` on its own line. `python3 scripts/check_design.py --fingerprint` prints it. It ties this review to the requirements as they are now, so record it only after reading them.

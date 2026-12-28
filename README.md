@@ -23,7 +23,7 @@ AI coding agents are fast at writing code, which makes it easy to ship the wrong
 
 - **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed.
 - **A technical design gate** (`scripts/check_design.py --gate`) that verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
-- **31 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
+- **33 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, system design (15 core concepts, caching, observability, database design, optional RBAC), backend architecture rules, frontend UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
 - **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
 
@@ -150,7 +150,7 @@ python3 scripts/check_design.py
 | **GitHub Copilot** | [Copilot instructions](.github/copilot-instructions.md), [`.agents/skills/`](.agents/skills/), and [reusable prompts](.github/prompts/) | Ask for `req-start` |
 | **Other `AGENTS.md` tools** | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
 
-## Skills catalog (31 skills)
+## Skills catalog (33 skills)
 
 All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirrored to [`.claude/skills/`](.claude/skills/) via `python3 scripts/sync_skills.py`.
 
@@ -187,6 +187,8 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`design-start`](.agents/skills/design-start/SKILL.md) | Entry point: picks the next design step, sets the line format, holds the design gate |
 | [`design-impact`](.agents/skills/design-impact/SKILL.md) | `01-impact.md` (`IM`) — how each requirement fits the existing system, what it affects, side effects, what must stay the same |
 | [`design-architecture`](.agents/skills/design-architecture/SKILL.md) | `02-architecture.md` (`DC`) and `03-data-model.md` — HLD, LLD, sequence diagrams, ERD, migration, decisions |
+| [`design-backend`](.agents/skills/design-backend/SKILL.md) | Applies the 15 system design concepts, backend architecture rules, database design, caching, observability & optional RBAC |
+| [`design-frontend`](.agents/skills/design-frontend/SKILL.md) | Plans UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), styling, a11y & browser security |
 | [`design-deployment`](.agents/skills/design-deployment/SKILL.md) | `04-deployment.md` — environments, environment variables, secrets, pipeline, rollout, rollback, monitoring |
 | [`design-test-plan`](.agents/skills/design-test-plan/SKILL.md) | `05-test-plan.md` (`TC`) — unit, integration, e2e, regression, performance, security (OWASP), ISO and compliance cases |
 | [`design-delivery-plan`](.agents/skills/design-delivery-plan/SKILL.md) | `06-delivery-plan.md` (`PH`) — implementation details, exit criteria and rollback for each phase |
@@ -206,7 +208,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | Area | What it covers |
 | --- | --- |
 | [Architecture & governance guide](docs/architecture.md) | Deep dive on the 3-phase flow, confirmation & fingerprint handshake, `confirmation.json` schema, defense-in-depth layers, and Playwright evidence pipeline |
-| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas for each OWASP item and evidence ideas for each standard) |
+| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
 | [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |

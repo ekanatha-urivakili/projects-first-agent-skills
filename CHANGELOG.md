@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Added repository hero & Social Preview banner (`docs/banner.png`, 1280×640) to `README.md`, along with end-to-end Mermaid workflow/traceability diagrams, a Human Approval Checkpoints & Recording matrix, and a dedicated architecture & governance guide (`docs/architecture.md`).
+- Added 3 new canonical policy references and 2 new design skills (31 → 33), synced across `.agents/skills/` and `.claude/skills/`:
+  - `policies/system-design.md`: All 15 core system design concepts (indexing, caching, horizontal scaling, load balancing, CDN, API gateway, rate limiting, message queues, event-driven design, replication, sharding, consistent hashing, CAP theorem, distributed transactions, fault tolerance) organized by growth tier with "when to adopt / price / when to skip / how to test", plus observability, optional RBAC/ABAC, and database design fundamentals.
+  - `policies/backend-architecture.md` & `design-backend`: Backend layering, API contracts, optional RBAC, database design/indexing/migrations, caching contracts, idempotency/resilience, and observability rules.
+  - `policies/frontend-ui.md` & `design-frontend`: UI design library selection matrix and architecture rules for React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind CSS, CSS, HTML, and JavaScript, covering WCAG accessibility, design tokens, RSC/SSR boundaries, and browser security.
+  - Added `.github/prompts/backend-design.prompt.md` and `.github/prompts/frontend-design.prompt.md`, and wired the new policies into `design-start`, `design-architecture` (+ `architecture-template.md`), `design-deployment`, `design-review`, and `req-pr-review`.
+- Added repository hero & Social Preview banner (`docs/banner.png`, 1280×640) to `README.md`, along with end-to-end Mermaid workflow/traceability diagrams, a Human Approval Checkpoints & Recording matrix, and a dedicated architecture & governance guide (`docs/architecture.md`) (#7).
 - Updated `.github/ISSUE_TEMPLATE/new-skill.md` and `AGENTS.md` to reflect the design phase and `docs/` architecture guide.
 - Merged design phase, self-review rule, and Chromium E2E testing (#6), adding 9 new skills (22 → 31):
   - `design-start`, `design-impact`, `design-architecture`, `design-deployment`, `design-test-plan`, `design-delivery-plan` and `design-review`, with templates for impact, HLD, LLD, sequence diagrams, ERD, environment variables, test cases and phases

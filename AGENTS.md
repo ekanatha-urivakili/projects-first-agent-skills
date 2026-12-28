@@ -19,7 +19,7 @@ One set of rules for Claude Code, Codex, Cursor, GitHub Copilot and any other to
 3. Cover security and OWASP threats with `req-security` alongside `req-risk` and `req-compliance` / `req-standards`.
 
 ## Phase: design (after the requirements `--gate` passes)
-1. Use `design-start`. It writes `design/`: impact on the existing system, HLD, LLD, sequence diagrams, ERD, deployment and environment variables, test plan, and delivery phases.
+1. Use `design-start`. It writes `design/`: impact on the existing system, HLD, LLD, sequence diagrams, ERD, deployment and environment variables, test plan, and delivery phases. Use `design-backend` (`policies/system-design.md`, `policies/backend-architecture.md`) for backend/system design, caching, observability, database design and optional RBAC, and `design-frontend` (`policies/frontend-ui.md`) for web UI libraries and frontend rules.
 2. No product code until `python3 scripts/check_design.py --gate` passes and a person has agreed to the design. A bug fix that restores confirmed behaviour doesn't need a design: use `dev-bugfix`.
 3. Read the existing code before saying what a change affects, and cite `path:line`.
 4. A design never changes a requirement. Go back to the requirement file, its review and a person's confirmation.
@@ -35,7 +35,7 @@ One set of rules for Claude Code, Codex, Cursor, GitHub Copilot and any other to
 |---|---|
 | `.agents/skills/` | The canonical skills. Edit here only, then run `python3 scripts/sync_skills.py` |
 | `.claude/skills/` | Generated copy for Claude Code |
-| `policies/` | Starting points for any product: countries, company APIs, standards, OWASP |
+| `policies/` | Starting points for any product: countries, company APIs, standards, OWASP, system design (15 concepts), backend architecture, and frontend UI libraries |
 | `domains/` | Extra rules for one field. Trading is the worked example |
 | `requirements/` | The requirement files the skills write |
 | `design/` | The design files the skills write, after the requirements gate. Not in the starter |
