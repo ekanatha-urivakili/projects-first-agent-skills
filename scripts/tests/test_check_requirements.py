@@ -117,6 +117,46 @@ class CheckRequirementsTests(unittest.TestCase):
             self.assertIn("open question Q-1", joined)
             self.assertIn("GATE: PASS", joined)
 
+    def test_must_checks_acceptance_criteria_for_unverified_facts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            write_valid_requirements(folder)
+            prd = folder / "06-prd.md"
+            prd.write_text(
+                prd.read_text(encoding="utf-8")
+                + "  AC: Verify the threshold marked UNVERIFIED.\n"
+                + "- [US-2] Should: Review records (source: owner, trace: BR-1)\n"
+                + "  AC: Verify the optional threshold marked UNVERIFIED.\n",
+                encoding="utf-8",
+            )
+
+            items, errors = cr.structure(folder)
+            self.assertEqual(errors, [])
+            self.assertEqual(
+                cr.before_confirmation(items, folder),
+                ["06-prd.md:4 US-1 has an AC: line with an UNVERIFIED fact"],
+            )
+
+    def test_security_requirements_trace_to_business_compliance_or_risk(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            write_valid_requirements(folder)
+            risk = folder / "05-risk.md"
+            original = risk.read_text(encoding="utf-8")
+            for target in ("BR-1", "CR-1", "RR-1", "US-1"):
+                with self.subTest(target=target):
+                    risk.write_text(
+                        original.replace("trace: RR-1", f"trace: {target}"),
+                        encoding="utf-8",
+                    )
+                    _, errors = cr.structure(folder)
+                    expected = (
+                        ["05-risk.md:3 SR-1 must trace to BR, CR, or RR; found US-1"]
+                        if target == "US-1"
+                        else []
+                    )
+                    self.assertEqual(errors, expected)
+
     def test_confirmation_validates_schema_and_file_digests(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)

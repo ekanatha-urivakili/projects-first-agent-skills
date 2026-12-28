@@ -48,11 +48,12 @@ def structure(folder=FOLDER):
                 items[current] = {
                     "text": text,
                     "where": f"{path.name}:{number}",
-                    "ac": False,
+                    "ac": [],
                 }
             elif current and line.strip().startswith("AC:"):
-                if len(line.strip()) > len("AC:"):
-                    items[current]["ac"] = True
+                criterion = line.strip()[len("AC:"):].strip()
+                if criterion:
+                    items[current]["ac"].append((f"{path.name}:{number}", criterion))
                 else:
                     errors.append(f"{path.name}:{number} {current} has an empty AC: line")
             elif line.startswith("- ["):
@@ -80,6 +81,8 @@ def structure(folder=FOLDER):
                 errors.append(f"{where} {key} cannot trace to itself")
             elif t not in items:
                 errors.append(f"{where} {key} traces to missing {t}")
+            elif key.startswith("SR-") and not t.startswith(("BR-", "CR-", "RR-")):
+                errors.append(f"{where} {key} must trace to BR, CR, or RR; found {t}")
         if key.startswith("US") and not item["ac"]:
             errors.append(f"{where} {key} has no acceptance criteria")
     return items, errors
@@ -93,8 +96,13 @@ def before_confirmation(items, folder=FOLDER):
         if not any(k.startswith(p) for k in items)
     ]
     for key, item in items.items():
-        if item["text"].startswith("Must: ") and "UNVERIFIED" in item["text"]:
+        if not item["text"].startswith("Must: "):
+            continue
+        if "UNVERIFIED" in item["text"]:
             errors.append(f"{item['where']} {key} is a Must with UNVERIFIED fact")
+        for where, criterion in item["ac"]:
+            if "UNVERIFIED" in criterion:
+                errors.append(f"{where} {key} has an AC: line with an UNVERIFIED fact")
     questions = folder / "open-questions.md"
     if questions.exists():
         errors += [

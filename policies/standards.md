@@ -13,7 +13,7 @@ A certificate needs an audit by an accredited body. The mapping is our own readi
 | ISO/IEC 25010 | [2023](https://iso.org/standard/78176.html) | A list of software quality topics, useful for req-quality |
 | PCI DSS | 4.0.1, see `domains/payments.md` | Card data |
 | WCAG | Pointer: w3.org/WAI | Accessible web and apps |
-| OWASP (Web, API, LLM Top 10, ASVS) | Pointer: see `policies/owasp.md` | Application, API, and AI security controls |
+| OWASP (Web, API, LLM and Agentic Top 10, ASVS) | Pointer: see `policies/owasp.md` | Application, API, and AI security controls |
 
 Many older guides still describe ISO 9001:2015. One guide gives 30 September 2029 as the end of the move to 2026 ([third party](https://www.iso-9001-checklist.co.uk/iso-9001-2026-revision.htm)); confirm with your certification body.
 

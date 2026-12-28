@@ -10,7 +10,8 @@ Use this skill for every code, script, or configuration change (for product code
    - Every `US` acceptance criterion (`AC:` Given / When / Then) must have at least one automated test covering both the happy path and the failure path.
    - Every `RR` and `SR` (risk/security requirement) must have a negative or abuse-case test (e.g. unauthorised access denied, limit enforced, duplicate action prevented, invalid input rejected).
 2. **Always run tests after edits**:
-   - Run the relevant unit, integration, and repository check commands after your final edit—never before and never skip them.
+   - Run baseline checks or reproduce a bug with a failing test before editing when the task calls for it.
+   - Run the relevant unit, integration, and repository check commands after your final edit.
    - Report the exact commands executed and their real pass/fail counts. If a test cannot run in the environment, state why clearly; never claim it passed.
 3. **Never weaken tests to pass**:
    - Do not delete, skip, loosen assertions in, or mock away a failing test unless the requirement itself changed and was re-confirmed.

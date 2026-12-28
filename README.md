@@ -24,6 +24,8 @@ You need Python 3 and an AI coding tool that can read the project files. The inc
 
 The starter deliberately fails the full gate until the requirements are complete, the review passes, and a person confirms the current files. If a confirmed file changes, review and confirm it again.
 
+Claude Code's project settings deny writes to the confirmation file through its built-in file tools and deny matching shell commands. For enforced human-only approval, use filesystem permissions that keep the confirmation file outside the agent's write access while allowing the human reviewer to update it. See [Claude Code permission rules](https://code.claude.com/docs/en/permissions).
+
 ## Use it with your coding tool
 
 | Tool | Instructions and skills | Example |

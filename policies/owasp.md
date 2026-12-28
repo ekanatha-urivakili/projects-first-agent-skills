@@ -6,7 +6,8 @@ Checked 28 December 2026. This is a pointer list for threat modeling, security r
 |---|---|---|---|
 | OWASP Top 10 (Web) | Most critical web application security risks (broken access control, crypto failures, injection, insecure design, misconfiguration, vulnerable components, auth failures, integrity, logging, SSRF) | [owasp.org/www-project-top-ten](https://owasp.org/www-project-top-ten/) | Pointer |
 | OWASP API Security Top 10 | Broken object/function-level authorisation, broken authentication, unrestricted resource consumption, SSRF, unsafe API consumption | [owasp.org/API-Security](https://owasp.org/API-Security/) | Pointer |
-| OWASP Top 10 for LLM Applications | Prompt injection, sensitive information disclosure, supply chain, data/model poisoning, improper output handling, excessive agency, system prompt leakage, unbounded consumption | [genai.owasp.org](https://genai.owasp.org/) | Pointer |
+| OWASP Top 10 for LLM Applications | Risks and mitigations for LLM-powered applications, including prompt injection and excessive agency | [OWASP GenAI LLM Top 10](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) | Pointer |
+| OWASP Top 10 for Agentic Applications | Agent goal hijacking, tool misuse, identity and privilege abuse, and insecure inter-agent communication | [OWASP Agentic Applications Top 10](https://genai.owasp.org/top-10-for-agentic-applications-2026/) | Pointer |
 | OWASP ASVS | Application Security Verification Standard — testable security controls by assurance level (L1, L2, L3) | [owasp.org/www-project-application-security-verification-standard](https://owasp.org/www-project-application-security-verification-standard/) | Pointer |
 | OWASP Cheat Sheet Series | Practical implementation guidance for auth, session management, input validation, secrets, headers, and logging | [cheatsheetseries.owasp.org](https://cheatsheetseries.owasp.org/) | Pointer |
 

@@ -13,6 +13,40 @@ SOURCE, TARGET = ROOT / ".agents/skills", ROOT / ".claude/skills"
 FRONTMATTER_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
+FIELD_RE = re.compile(r"([a-z][a-z0-9-]*):(?:[ \t]+(.*))?")
+PLAIN_STRING_RE = re.compile(r"[A-Za-z](?!.*(?:\s#|:\s|:$)).*")
+SINGLE_QUOTED_RE = re.compile(r"'(?:[^']|'')*'")
+DOUBLE_QUOTED_RE = re.compile(r'"[^"\\]*"')
+YAML_KEYWORDS = {"true", "false", "null", "yes", "no", "on", "off", "y", "n"}
+
+
+def frontmatter_fields(frontmatter):
+    """Read the kit's flat, single-line YAML string fields."""
+    fields = {}
+    for number, line in enumerate(frontmatter.split("\n"), 2):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = FIELD_RE.fullmatch(line.rstrip())
+        if not match:
+            raise ValueError(f"{number}: expected a top-level field")
+        key, raw = match.groups()
+        if key in fields:
+            raise ValueError(f"{number}: duplicate field {key!r}")
+        if raw is None and key == "description":
+            raise ValueError(f"{number}: missing description")
+        if raw is None or not raw.isprintable():
+            raise ValueError(f"{number}: {key} expected a single-line string")
+        if SINGLE_QUOTED_RE.fullmatch(raw):
+            fields[key] = raw[1:-1].replace("''", "'")
+        elif DOUBLE_QUOTED_RE.fullmatch(raw):
+            fields[key] = raw[1:-1]
+        elif PLAIN_STRING_RE.fullmatch(raw) and raw.lower() not in YAML_KEYWORDS:
+            fields[key] = raw
+        else:
+            raise ValueError(f"{number}: {key} expected a single-line string")
+    return fields
+
+
 def files(folder):
     if not folder.exists():
         return {}
@@ -37,17 +71,17 @@ def validate_skills(folder=SOURCE):
         if not match:
             errors.append(f"{skill_dir.name}/SKILL.md: missing YAML frontmatter")
             continue
-        fields = {}
-        for line in match.group(1).splitlines():
-            if ":" in line:
-                k, v = line.split(":", 1)
-                fields[k.strip()] = v.strip()
+        try:
+            fields = frontmatter_fields(match.group(1))
+        except ValueError as exc:
+            errors.append(f"{skill_dir.name}/SKILL.md:{exc}")
+            continue
         if fields.get("name") != skill_dir.name:
             errors.append(
                 f"{skill_dir.name}/SKILL.md: frontmatter name {fields.get('name')!r} "
                 f"does not match directory {skill_dir.name!r}"
             )
-        if not fields.get("description"):
+        if not fields.get("description", "").strip():
             errors.append(f"{skill_dir.name}/SKILL.md: missing description")
     return errors
 

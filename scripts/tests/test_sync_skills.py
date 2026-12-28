@@ -32,7 +32,40 @@ class SyncSkillsTests(unittest.TestCase):
             joined = "\n".join(errors)
             self.assertIn("missing-file: missing SKILL.md", joined)
             self.assertIn("does not match directory 'bad-name'", joined)
-            self.assertIn("no-desc/SKILL.md: missing description", joined)
+            self.assertIn("no-desc/SKILL.md:3: missing description", joined)
+
+    def test_validate_skills_checks_top_level_string_values(self):
+        examples = [
+            ('name: "demo-skill"\ndescription: "Topic: instructions."', None),
+            ("name: 'demo-skill'\ndescription: 'It''s a demo.'", None),
+            ('name: demo-skill\ndescription: ""', "missing description"),
+            ("name: demo-skill\ndescription: '  '", "missing description"),
+            ("name: demo-skill\ndescription: null", "expected a single-line string"),
+            (
+                "name: demo-skill\ndescription: Topic: instructions.",
+                "expected a single-line string",
+            ),
+            (
+                "name: demo-skill\nmetadata:\n  description: Nested.",
+                "metadata expected a single-line string",
+            ),
+            (
+                "name: demo-skill\ndescription: One.\ndescription: Two.",
+                "duplicate field",
+            ),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            skill = folder / "demo-skill" / "SKILL.md"
+            skill.parent.mkdir()
+            for frontmatter, expected_error in examples:
+                with self.subTest(frontmatter=frontmatter):
+                    skill.write_text(f"---\n{frontmatter}\n---\n# Demo\n", encoding="utf-8")
+                    errors = sync_skills.validate_skills(folder)
+                    if expected_error is None:
+                        self.assertEqual(errors, [])
+                    else:
+                        self.assertIn(expected_error, "\n".join(errors))
 
     def test_sync_and_check_ignore_ds_store_and_detect_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
