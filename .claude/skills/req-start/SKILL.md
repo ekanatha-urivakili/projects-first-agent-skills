@@ -22,8 +22,8 @@ If not, and the field is regulated or handles money, health, children or safety,
 | 7 | req-review | 07-readiness-review.md |
 | 8 | req-confirm | a person writes confirmation.json with the script |
 
-Always active across every step: `agent-grounding` (no hallucinations or assumptions) and `agent-guardrails` (HITL checkpoints and prompt-injection defense).
-After `--gate` passes, use `dev-code-reuse`, `dev-bugfix`, `dev-testing`, and `req-pr-review`.
+Always active across every step: `agent-grounding` (no hallucinations or assumptions), `agent-guardrails` (HITL checkpoints and prompt-injection defense), and `agent-self-review` (review your own work and fix every Major, High and Medium issue).
+After `--gate` passes, use `design-start` for impact, architecture, deployment, tests and phases. Then build with `dev-code-reuse`, `dev-bugfix`, `dev-testing`, `dev-e2e-playwright`, and `req-pr-review`.
 
 Read the files that exist, then run the first step that is missing or has a blocking question.
 Step 4 can send you back: a law or API term can remove a feature. Update the earlier file when it does.
@@ -35,6 +35,7 @@ Match the depth to the product. For a small internal tool a file may be a few li
 - A user story has indented `AC:` lines (Given / When / Then).
 - `trace:` names the requirement it serves. BR lines have no trace.
 - One testable statement per line, with a number where one applies.
+- `design/` uses its own IDs (IM, DC, TC, PH). Keep them out of these files.
 - External facts carry a link and the date checked, or `UNVERIFIED`.
 
 Run `python3 scripts/check_requirements.py` after each step.

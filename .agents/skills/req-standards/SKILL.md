@@ -6,6 +6,6 @@ description: Map requirements to ISO 9001, ISO/IEC 27001, 27701, 42001 and other
 1. Start from `policies/standards.md`. Check on iso.org that the edition is still current.
 2. Ask which is wanted: good practice, customer assurance, or a certificate. Only the last needs an accredited audit.
 3. Add CR lines to `requirements/04-compliance.md` for each gap, with the standard as the source and a BR trace.
-4. For each area record: requirement ID, evidence we will keep, owner, gap.
+4. For each area record: requirement ID, evidence we will keep, owner, gap. Take test ideas from the evidence table in `policies/standards.md`; `design-test-plan` turns each `CR` into a test.
 5. Never write "ISO certified", "compliant" or "regulator approved". Say "aligned with" and name the gaps.
 6. ISO text is copyrighted: use your own words and clause topics, don't paste the standard.

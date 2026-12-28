@@ -22,6 +22,8 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
       - name: Check requirement formatting
         run: python3 scripts/check_requirements.py
+      - name: Check design formatting
+        run: python3 scripts/check_design.py
       - name: Require confirmation for changes outside the kit
         if: github.event_name == 'pull_request'
         env:
@@ -31,15 +33,26 @@ jobs:
           trap 'rm -f "$changed_paths"' EXIT
           git diff --name-only --no-renames -z "$BASE"...HEAD > "$changed_paths"
 
+          design=no product=no
           while IFS= read -r -d '' path; do
             case "$path" in
               .agents/*|.claude/*|.cursor/*|.github/*|docs/*|policies/*|domains/*|requirements/*|scripts/*)
                 ;;
               AGENTS.md|CLAUDE.md|README.md|DISCLAIMER.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|SECURITY.md|CHANGELOG.md|.gitattributes|.gitignore|LICENSE)
                 ;;
+              design/*)
+                design=yes
+                ;;
               *)
-                python3 scripts/check_requirements.py --gate
-                exit
+                product=yes
                 ;;
             esac
           done < "$changed_paths"
+
+          if [ "$design$product" != nono ]; then
+            python3 scripts/check_requirements.py --gate
+          fi
+          # Projects that have a design, or delete it here, must have it ready before product code changes.
+          if [ "$product" = yes ] && { [ -d design ] || [ "$design" = yes ]; }; then
+            python3 scripts/check_design.py --gate
+          fi
