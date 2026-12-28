@@ -1,22 +1,105 @@
-# Projects First Agent Skills
+<p align="center">
+  <img src="docs/banner.png" alt="Projects First Agent Skills — Requirements Gate to Design Gate to Verified Code" width="100%">
+</p>
 
-<img src="docs/logo.png" alt="Projects First logo, a checklist with a check mark" width="96" height="96">
+<h1 align="center">Projects First Agent Skills</h1>
 
-Define what to build, what legal, security, and OWASP constraints apply, and who approved the requirements before your AI coding agent designs architecture or writes product code. Then plan how it fits the existing system—impact, HLD/LLD, ERD, deployment, tests, and phases—and enforce guardrails, anti-hallucination grounding, code reuse, root-cause bug fixing, and always-run-tests discipline during engineering.
+<p align="center">
+  Define what to build, what legal, security, and OWASP constraints apply, and who approved the requirements before your AI coding agent designs architecture or writes product code. Then plan how it fits the existing system—impact, HLD/LLD, ERD, deployment, tests, and phases—and enforce guardrails, anti-hallucination grounding, self-review, code reuse, root-cause bug fixing, and always-run-tests discipline during engineering.
+</p>
 
-[![Requirements checks](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml/badge.svg)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml)
-[![Latest release](https://img.shields.io/github/v/release/ekanatha-urivakili/projects-first-agent-skills)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest)
-[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+<p align="center">
+  <a href="https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml"><img src="https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml/badge.svg" alt="Requirements checks"></a>
+  <a href="https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest"><img src="https://img.shields.io/github/v/release/ekanatha-urivakili/projects-first-agent-skills" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome"></a>
+</p>
+
+---
 
 ## Why this kit exists
 
 AI coding agents are fast at writing code, which makes it easy to ship the wrong product, violate an API policy or law, skip OWASP security controls, hallucinate facts, or bypass human approval. This repository gives you:
 
 - **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed.
-- **A design gate** that checks every Must requirement is designed, delivered in a phase, and tested, and that every serious side effect has a test.
-- **31 modular agent skills** covering discovery, compliance, ISO/standards, OWASP security, impact analysis, architecture, deployment, test planning, Playwright e2e in Chromium, self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
+- **A technical design gate** (`scripts/check_design.py --gate`) that verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
+- **31 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
+- **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
+
+## Architecture & end-to-end workflow
+
+Every feature flows through three gated phases—with explicit **Human Approval Checkpoints** separating requirements, technical design, and merged code.
+
+```mermaid
+flowchart TD
+    subgraph P1["Phase 1: Requirements (requirements/)"]
+        R1["req-start → 01-discovery .. 06-prd<br/>BR · CR · IR · LR · RR · SR · NF · US (AC:)"]
+        R2["req-review → 07-readiness-review.md<br/>GATE: PASS (no Major/High/Medium open)"]
+        H1(["HUMAN APPROVAL #1<br/>req-confirm readback → Human runs<br/>python3 scripts/confirm_requirements.py"])
+        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies 11 SHA-256 hashes in<br/>requirements/confirmation.json"}
+        R1 --> R2 --> H1 --> G1
+    end
+
+    subgraph P2["Phase 2: Technical Design (design/)"]
+        D1["design-start → 01-impact (IM) · 02-architecture (DC)<br/>03-data-model (ERD) · 04-deployment (Env/Secrets)<br/>05-test-plan (TC) · 06-delivery-plan (PH)"]
+        D2["design-review → 07-design-review.md<br/>DESIGN: PASS + Requirements: 16-char fingerprint"]
+        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Must coverage · diagrams · secrets · fingerprint"}
+        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
+        D1 --> D2 --> G2 --> H2
+    end
+
+    subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
+        E1["Build next PH phase<br/>dev-code-reuse · dev-testing · dev-bugfix"]
+        E2["Chromium E2E & Local Visual Evidence<br/>dev-e2e-playwright · scripts/make_gifs.py<br/>Saved locally in e2e-evidence/ (gitignored)"]
+        E3["Self-Review & PR Review<br/>agent-self-review (fix Major/High/Medium)<br/>req-pr-review · CI requirements.yml"]
+        H3(["HUMAN APPROVAL #3<br/>Human reviews phase evidence & PR,<br/>approves and merges to main"])
+        E1 --> E2 --> E3 --> H3
+    end
+
+    G1 -- "PASS" --> D1
+    G1 -- "FAIL / File edited" --> R2
+    H2 -- "Agreed" --> E1
+    H2 -- "Needs req change" --> R1
+    H3 -- "Next PH phase" --> E1
+```
+
+> See **[docs/architecture.md](docs/architecture.md)** for the full confirmation sequence diagram, exact `confirmation.json` schema, defense-in-depth enforcement layers, and CI path-filtering rules.
+
+## Where human approval is required & recorded
+
+An AI agent can research, draft, test, and self-review—**only a human can confirm requirements, sign off on a design, authorise high-risk actions, or merge a pull request**.
+
+| Checkpoint | When it fires | What the AI cannot do | How a human approves | Where approval is recorded | How tampering or drift is caught |
+| --- | --- | --- | --- | --- | --- |
+| **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py` in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`confirmed_by`, ISO `date`, SHA-256 digests of all 11 confirmed files) | `check_requirements.py --gate` recomputes all 11 SHA-256 hashes; any edit invalidates confirmation and fails CI |
+| **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement edit breaks the match |
+| **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
+| **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, local Chromium screenshots/GIFs (`e2e-evidence/`), PR diff, and CI `check` status; approves & merges | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | `.github/workflows/requirements.yml` runs `sync_skills.py --check`, unit tests, and both `--gate` checks on PRs |
+
+## End-to-end traceability
+
+Every requirement, design component, test case, and delivery phase links together via machine-checked IDs:
+
+```mermaid
+flowchart LR
+    BR["BR-N<br/>Business"] --> CRRR["CR · RR<br/>Compliance & Risk"]
+    BR --> OTHER["IR · LR · NF<br/>US-N + AC:"]
+    BR --> SR["SR-N<br/>OWASP Security"]
+    CRRR --> SR
+    CRRR --> IM["IM-N<br/>Impact + evidence:"]
+    OTHER --> IM
+    OTHER --> DC["DC-N<br/>Architecture"]
+    SR --> DC
+    CRRR --> DC
+    IM -->|"High / Medium"| TC["TC-N + Expect:<br/>7 Test Kinds"]
+    OTHER -->|"Every Must"| TC
+    CRRR -->|"compliance"| TC
+    SR -->|"security"| TC
+    DC --> PH["PH-N<br/>Exit + Rollback"]
+    TC -->|"Run at exit"| PH
+    PH --> CODE["Code, Tests &<br/>Chromium E2E"]
+```
 
 ## Quick start
 
@@ -36,7 +119,7 @@ AI coding agents are fast at writing code, which makes it easy to ship the wrong
    ```sh
    python3 scripts/check_design.py --gate
    ```
-6. Build one phase at a time with `dev-code-reuse`, `dev-bugfix`, `dev-testing`, `dev-e2e-playwright`, and `req-pr-review`.
+6. Build one phase at a time with `dev-code-reuse`, `dev-bugfix`, `dev-testing`, `dev-e2e-playwright`, `agent-self-review`, and `req-pr-review`.
 
 > The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`. Any later edit to a confirmed file invalidates `requirements/confirmation.json` and requires re-confirmation.
 
@@ -47,7 +130,7 @@ Copy these paths into your repository root (merging with any existing instructio
 - `.cursor/rules/`, `.github/` (instructions, prompts, and workflow)
 - `policies/`, `domains/`, `requirements/`, `scripts/`
 
-Requirements still come first. Once their gate passes, `design-impact` maps your existing code and what each requirement affects.
+Requirements still come first. Once their gate passes, `design-impact` maps your existing code (citing `path:line`) and what each requirement affects.
 
 Verify everything locally:
 ```sh
@@ -92,7 +175,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`req-domain-pack`](.agents/skills/req-domain-pack/SKILL.md) | Creates or updates field-specific packs in `domains/` |
 | [`req-logic-and-ai`](.agents/skills/req-logic-and-ai/SKILL.md) | `05-logic.md` (`LR`) — business rules, evaluation metrics, AI citation & human-review rules |
 | [`req-risk`](.agents/skills/req-risk/SKILL.md) | `05-risk.md` (`RR`) — worst-case bounds, safe defaults, idempotency, stop switches, audit trails |
-| [`req-security`](.agents/skills/req-security/SKILL.md) | `05-risk.md` / `05-nfr.md` (`SR`) — OWASP Web, API, LLM/Agentic Top 10 & ASVS threat controls |
+| [`req-security`](.agents/skills/req-security/SKILL.md) | `05-risk.md` / `05-nfr.md` (`SR`) — OWASP Web (2025), API, LLM/Agentic Top 10 & ASVS threat controls |
 | [`req-quality`](.agents/skills/req-quality/SKILL.md) | `05-nfr.md` (`NF`) — measurable latency, uptime, recovery, privacy, WCAG, and cost ceilings |
 | [`req-product`](.agents/skills/req-product/SKILL.md) | `06-prd.md` (`US`) — user journeys, Must/Should/Could/Wont stories, Given/When/Then `AC:` lines |
 | [`req-review`](.agents/skills/req-review/SKILL.md) | `07-readiness-review.md` — traceability, conflict, and `UNVERIFIED` audit (`GATE: PASS` or `FAIL`) |
@@ -107,7 +190,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`design-deployment`](.agents/skills/design-deployment/SKILL.md) | `04-deployment.md` — environments, environment variables, secrets, pipeline, rollout, rollback, monitoring |
 | [`design-test-plan`](.agents/skills/design-test-plan/SKILL.md) | `05-test-plan.md` (`TC`) — unit, integration, e2e, regression, performance, security (OWASP), ISO and compliance cases |
 | [`design-delivery-plan`](.agents/skills/design-delivery-plan/SKILL.md) | `06-delivery-plan.md` (`PH`) — implementation details, exit criteria and rollback for each phase |
-| [`design-review`](.agents/skills/design-review/SKILL.md) | `07-design-review.md` — review against the confirmed requirements (`DESIGN: PASS` or `FAIL`) |
+| [`design-review`](.agents/skills/design-review/SKILL.md) | `07-design-review.md` — review against the confirmed requirements (`DESIGN: PASS` or `FAIL` + `--fingerprint`) |
 
 ### Engineering & review (after both gates)
 | Skill | What it enforces |
@@ -115,16 +198,17 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`dev-code-reuse`](.agents/skills/dev-code-reuse/SKILL.md) | Search existing modules first, single source of truth, cohesive design, requirement traceability |
 | [`dev-bugfix`](.agents/skills/dev-bugfix/SKILL.md) | Reproduce with a failing test first, isolate root cause, fix sibling call sites, close spec gaps |
 | [`dev-testing`](.agents/skills/dev-testing/SKILL.md) | Map every `AC:`, `RR`, and `SR` to automated tests; use the right kind of test; always run tests after edits and report exact output |
-| [`dev-e2e-playwright`](.agents/skills/dev-e2e-playwright/SKILL.md) | Chromium journeys tagged with `TC` and `US` ids, local screenshots and GIFs (gitignored), refusals, accessibility scans, safe sign-in state |
-| [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review for secrets, OWASP flaws, harmful actions, terms/law, design and impact, tests, and reuse |
+| [`dev-e2e-playwright`](.agents/skills/dev-e2e-playwright/SKILL.md) | Chromium journeys tagged with `TC` and `US` ids, local screenshots and GIFs (`e2e-evidence/`, gitignored), refusals, accessibility scans, safe sign-in state |
+| [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review (`Major / High / Medium / Low`) for secrets, OWASP flaws, harmful actions, terms/law, design and impact, tests, and reuse |
 
 ## Policy references, domain packs & guides
 
 | Area | What it covers |
 | --- | --- |
-| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md), with test ideas for each OWASP item and evidence ideas for each standard |
+| [Architecture & governance guide](docs/architecture.md) | Deep dive on the 3-phase flow, confirmation & fingerprint handshake, `confirmation.json` schema, defense-in-depth layers, and Playwright evidence pipeline |
+| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas for each OWASP item and evidence ideas for each standard) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
-| [Guides](docs/) | The Requirements First guide and Product Rules Handbook (PDF) |
+| [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
 | [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection

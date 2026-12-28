@@ -1,0 +1,220 @@
+# Architecture, Lifecycle & Human-in-the-Loop Governance
+
+This document explains how **Projects First Agent Skills** works end to end: how requirements flow into technical design and verified code, **where human approval is required**, **where that approval is recorded**, and how local scripts and GitHub Actions CI detect drift or bypass attempts.
+
+---
+
+## 1. End-to-End 3-Phase Architecture
+
+Every change moves through three gated phases, governed by four always-on skills (`agent-grounding`, `agent-guardrails`, `agent-self-review`, and `req-clarify`).
+
+```mermaid
+flowchart TD
+    subgraph ALWAYS["Always-On Guardrails (Every Phase)"]
+        AG["agent-grounding<br/>Cite file:line or URL + date"]
+        AH["agent-guardrails<br/>HITL checkpoints & prompt-injection defense"]
+        AS["agent-self-review<br/>Fix all Major / High / Medium until clean"]
+        AC["req-clarify<br/>Ask max 3 structured questions"]
+    end
+
+    subgraph P1["Phase 1: Requirements (requirements/)"]
+        R1["req-start & req-discovery<br/>01-discovery.md · open-questions.md"]
+        R2["req-market-research & req-business<br/>02-market.md · 03-brd.md (BR)"]
+        R3["req-compliance · req-standards · req-integrations<br/>04-compliance.md (CR) · 04-integrations.md (IR)"]
+        R4["req-logic-and-ai · req-risk · req-security · req-quality<br/>05-logic.md (LR) · 05-risk.md (RR/SR) · 05-nfr.md (NF)"]
+        R5["req-product<br/>06-prd.md (US + AC:)"]
+        R6["req-review<br/>07-readiness-review.md → GATE: PASS"]
+        H1(["HUMAN APPROVAL #1<br/>req-confirm readback + terminal run:<br/>python3 scripts/confirm_requirements.py"])
+        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies 11 SHA-256 digests in<br/>requirements/confirmation.json"}
+
+        R1 --> R2 --> R3 --> R4 --> R5 --> R6 --> H1 --> G1
+    end
+
+    subgraph P2["Phase 2: Technical Design (design/)"]
+        D1["design-start & design-impact<br/>01-impact.md (IM + evidence: path:line)"]
+        D2["design-architecture<br/>02-architecture.md (DC, HLD, LLD, Sequence)<br/>03-data-model.md (ERD)"]
+        D3["design-deployment<br/>04-deployment.md (Env vars, Secrets, Rollback)"]
+        D4["design-test-plan<br/>05-test-plan.md (TC across 7 test kinds)"]
+        D5["design-delivery-plan<br/>06-delivery-plan.md (PH + Exit + Rollback)"]
+        D6["design-review<br/>07-design-review.md → DESIGN: PASS<br/>+ Requirements: 16-char fingerprint"]
+        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Verifies Must coverage, diagrams,<br/>secrets & requirements fingerprint"}
+        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
+
+        D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> G2 --> H2
+    end
+
+    subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
+        E1["Build next PH phase<br/>dev-code-reuse · dev-testing · dev-bugfix"]
+        E2["Browser E2E in Chromium<br/>dev-e2e-playwright · scripts/make_gifs.py<br/>Local e2e-evidence/ (gitignored)"]
+        E3["Self-Review Loop<br/>agent-self-review (fix Major/High/Medium)"]
+        E4["PR Review & CI Enforcement<br/>req-pr-review · .github/workflows/requirements.yml"]
+        H3(["HUMAN APPROVAL #3<br/>Human reviews phase evidence & PR,<br/>approves and merges to main"])
+
+        E1 --> E2 --> E3 --> E4 --> H3
+    end
+
+    G1 -- "PASS" --> D1
+    G1 -- "FAIL / File edited" --> R6
+    H2 -- "Approved" --> E1
+    H2 -- "Needs req change" --> R1
+    H3 -- "Next PH phase" --> E1
+```
+
+> **Exception for targeted bug fixes:** A bug fix that strictly restores already-confirmed behaviour without changing an interface, stored data, configuration, or permissions can use `dev-bugfix` directly without creating a new `design/` plan.
+
+---
+
+## 2. Human Approval Checkpoints & Where Approvals Are Recorded
+
+A core principle of this kit is that **an AI agent can draft, check, and review, but only a human can approve, confirm, or merge**.
+
+| Checkpoint | When It Fires | What the AI Agent Cannot Do | How a Human Approves | Where Approval Is Recorded | How Tampering or Drift Is Caught |
+| --- | --- | --- | --- | --- | --- |
+| **1. Requirements Confirmation** | After `requirements/07-readiness-review.md` records `GATE: PASS`, before any `design/` or product code | Cannot run `scripts/confirm_requirements.py` (requires interactive TTY and is denied in `.claude/settings.json`); cannot create or edit `requirements/confirmation.json` | Reads the one-page plain-language readback (`req-confirm`), then runs `python3 scripts/confirm_requirements.py` in their own terminal and types their name | **`requirements/confirmation.json`** — stores `confirmed_by`, ISO `date`, and SHA-256 digests of all 11 confirmed files | `scripts/check_requirements.py --gate` recomputes SHA-256 over all 11 files (`\r\n` normalized to `\n`). Any edit invalidates confirmation and fails CI |
+| **2. Technical Design Sign-Off** | After `design/07-design-review.md` records `DESIGN: PASS` and `check_design.py --gate` passes, before product code | Cannot bend a confirmed requirement to fit a design; cannot bypass `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, architectural decisions, phases, and irreversible steps, then explicitly agrees | **`design/07-design-review.md`** (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) plus PR/review sign-off | `scripts/check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement change mismatches the fingerprint and fails the gate |
+| **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss actions, auth/billing/compliance changes, new third-party APIs or AI models, external publishes, or unapproved scope/legal/money trade-offs | Gives explicit approval in chat, issue, or PR before the agent executes | Conversation decision, `requirements/open-questions.md` / updated requirement files, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
+| **4. Phase & Pull Request Merge** | End of each delivery phase (`PH`) and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI checks | Reviews test results, local Chromium screenshots/GIFs (`e2e-evidence/`), PR diff, and CI `check` status; approves and merges | **GitHub Pull Request** review approval, merge commit, and GitHub Actions `check` run | `.github/workflows/requirements.yml` runs `sync_skills.py --check`, unit tests, and both `--gate` checks; branch protection requires `check` |
+
+### Approval Sequence (Confirmation & Fingerprint Handshake)
+
+```mermaid
+sequenceDiagram
+    actor Human
+    participant Agent as AI Coding Agent
+    participant Confirm as scripts/confirm_requirements.py
+    participant ReqGate as scripts/check_requirements.py
+    participant DesignGate as scripts/check_design.py
+    participant CI as GitHub Actions (requirements.yml)
+
+    Agent->>Human: Plain-language readback (req-confirm)
+    Human->>Confirm: Runs in interactive terminal (TTY) & types name
+    Confirm->>Confirm: Validates structure, GATE: PASS, no blocking Q, no UNVERIFIED Must
+    Confirm-->>Human: Writes requirements/confirmation.json (name, date, 11 SHA-256 hashes)
+
+    Agent->>ReqGate: python3 scripts/check_requirements.py --gate
+    ReqGate-->>Agent: PASS (all 11 file digests match confirmation.json)
+
+    Agent->>DesignGate: Writes design/01..06 & runs --fingerprint
+    DesignGate-->>Agent: 16-char SHA-256 fingerprint of the 11 requirement files
+    Agent->>Agent: Records DESIGN: PASS + Requirements: <fingerprint> in 07-design-review.md
+    Agent->>DesignGate: python3 scripts/check_design.py --gate
+    DesignGate-->>Agent: PASS (Must coverage, diagrams, secrets, fingerprint verified)
+
+    Agent->>Human: Presents diagrams, High impacts, decisions, phases & irreversible steps
+    Human-->>Agent: Explicit agreement to start Phase 1 (PH-1)
+
+    Agent->>CI: Opens Pull Request for PH-1 (after agent-self-review + req-pr-review)
+    CI->>ReqGate: Enforces --gate (for design/ or product changes)
+    CI->>DesignGate: Enforces --gate (for product changes when design/ exists or is deleted)
+    CI-->>Human: Reports check status
+    Human->>CI: Reviews diff & approves merge to main
+```
+
+### Exact Record Formats
+
+#### 1. `requirements/confirmation.json` (written only by a human via `scripts/confirm_requirements.py`)
+```json
+{
+  "confirmed_by": "Ada Lovelace",
+  "date": "2026-12-28",
+  "files": {
+    "01-discovery.md": "<sha256-hex>",
+    "02-market.md": "<sha256-hex>",
+    "03-brd.md": "<sha256-hex>",
+    "04-compliance.md": "<sha256-hex>",
+    "04-integrations.md": "<sha256-hex>",
+    "05-logic.md": "<sha256-hex>",
+    "05-risk.md": "<sha256-hex>",
+    "05-nfr.md": "<sha256-hex>",
+    "06-prd.md": "<sha256-hex>",
+    "07-readiness-review.md": "<sha256-hex>",
+    "open-questions.md": "<sha256-hex>"
+  }
+}
+```
+
+#### 2. `design/07-design-review.md` verdict lines (checked by `scripts/check_design.py --gate`)
+```markdown
+Requirements: a1b2c3d4e5f67890
+DESIGN: PASS
+```
+- `Requirements:` must match the 16-character hex digest printed by `python3 scripts/check_design.py --fingerprint`.
+- `DESIGN: PASS` is valid only when `check_design.py` reports zero errors and no `Major`, `High`, or `Medium` findings remain open.
+
+---
+
+## 3. End-to-End Traceability Model
+
+Every artifact links back to confirmed business goals through machine-checked IDs:
+
+```mermaid
+flowchart LR
+    BR["BR-N<br/>Business<br/>03-brd.md"] --> CR["CR-N<br/>Compliance<br/>04-compliance.md"]
+    BR --> IR["IR-N<br/>Integrations<br/>04-integrations.md"]
+    BR --> LR["LR-N<br/>Logic & AI<br/>05-logic.md"]
+    BR --> RR["RR-N<br/>Risk<br/>05-risk.md"]
+    BR --> NF["NF-N<br/>Quality / NFR<br/>05-nfr.md"]
+    BR --> US["US-N + AC:<br/>User Stories<br/>06-prd.md"]
+
+    CR --> SR["SR-N<br/>OWASP Security<br/>05-risk.md / 05-nfr.md"]
+    RR --> SR
+    BR --> SR
+
+    US --> IM["IM-N<br/>Impact + evidence:<br/>01-impact.md"]
+    US --> DC["DC-N<br/>Component<br/>02-architecture.md"]
+    SR --> DC
+    RR --> DC
+
+    IM -->|"High / Medium must be tested"| TC["TC-N + Expect:<br/>7 Test Kinds<br/>05-test-plan.md"]
+    US -->|"Every Must tested"| TC
+    SR -->|"security test"| TC
+    CR -->|"compliance test"| TC
+
+    DC -->|"Every DC delivered"| PH["PH-N + Exit: + Rollback:<br/>Delivery Phases<br/>06-delivery-plan.md"]
+    TC -->|"Every TC run at exit"| PH
+    PH --> CODE["Product Code &<br/>Automated Tests / E2E"]
+```
+
+### What `scripts/check_design.py --gate` Enforces Automatically
+1. **Requirements gate passes first** (all 11 requirement files confirmed and unchanged).
+2. **All 7 design files exist** (`01-impact.md` through `07-design-review.md`) with zero `<fill: ...>` placeholders and zero `UNVERIFIED` claims.
+3. **Complete `Must` coverage**:
+   - Every non-`BR` `Must` requirement is delivered by at least one `PH` phase and covered by at least one `TC` test case.
+   - Every `US` `Must` is served by at least one `DC` component.
+   - Every `SR` `Must` has a `security` test; every `CR` `Must` has a `compliance` test.
+4. **No orphaned work**: every `DC` belongs to a `PH`; every `TC` is run at a `PH` exit; every `High` or `Medium` `IM` side effect has a `TC`.
+5. **Required diagrams & tables**: Mermaid `flowchart` in `02-architecture.md`, `sequenceDiagram` in `02-architecture.md` (or `N/A sequence:`), `erDiagram` in `03-data-model.md` (or `N/A erd:`), and an environment variable table in `04-deployment.md` (or `N/A env:`) where every row marked `Secret: yes` has `Default: none`.
+6. **All 7 test kinds accounted for**: `unit`, `integration`, `e2e`, `regression`, `performance`, `security`, `compliance` (each either present as a `TC` or explicitly justified with `N/A <kind>: <reason>`).
+7. **Freshness**: `07-design-review.md` has `DESIGN: PASS` and a `Requirements:` fingerprint matching the current confirmed requirements.
+
+---
+
+## 4. Defense-in-Depth Enforcement Layers
+
+The kit does not rely on prompts alone—it layers four independent controls:
+
+| Layer | Mechanism | What It Protects |
+| --- | --- | --- |
+| **1. Cross-Tool Instructions** | `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/requirements-gate.mdc`, `.github/copilot-instructions.md`, `.github/instructions/*.md`, `.github/prompts/*.md` | Keeps Claude Code, Codex, Cursor, Copilot, and other agents aligned on the same rules and canonical skills in `.agents/skills/` |
+| **2. Tool Permission Deny Rules** | `.claude/settings.json` | Explicitly denies Claude Code from reading `.env`, `.env.*`, `**/*.pem`, `**/*.key`, `playwright/.auth/**`, editing `/requirements/confirmation.json`, or executing `scripts/confirm_requirements.py` |
+| **3. Local Zero-Dependency Scripts** | `scripts/confirm_requirements.py`, `scripts/check_requirements.py`, `scripts/check_design.py`, `scripts/sync_skills.py`, `scripts/make_gifs.py` | Enforces interactive TTY confirmation, SHA-256 tamper detection, design coverage, fingerprint binding, and `.agents/skills/` ↔ `.claude/skills/` parity using Python 3 stdlib only |
+| **4. CI & Branch Protection** | `.github/workflows/requirements.yml` | Runs skill sync, unit tests, and format checks on every PR and push to `main`; enforces `check_requirements.py --gate` on PRs touching `design/` or product paths, and `check_design.py --gate` on PRs touching product paths when `design/` exists or is deleted |
+
+---
+
+## 5. Shared Review Severity Scale & Local E2E Evidence
+
+### Shared Severity Scale (`agent-self-review`, `req-review`, `design-review`, `req-pr-review`)
+
+| Severity | Meaning | Required Action |
+| --- | --- | --- |
+| **Major** | Harm to people, money, or data; secret leaked; law broken; main task fails | Must fix before `GATE: PASS`, `DESIGN: PASS`, or calling work finished |
+| **High** | Security flaw, wrong result, lost work, broken existing behaviour, or untested `Must` | Must fix before `GATE: PASS`, `DESIGN: PASS`, or calling work finished |
+| **Medium** | Fails in a realistic edge case, misleads someone, contradicts another file, or leaves risky behaviour untested | Must fix before `GATE: PASS`, `DESIGN: PASS`, or calling work finished |
+| **Low** | Works, but could be clearer or tidier | List it; fix only if small and safe |
+
+### Browser E2E Evidence Pipeline (`dev-e2e-playwright`)
+1. Copy `playwright.config.ts`, `evidence.ts`, and `example.spec.ts` from `.agents/skills/dev-e2e-playwright/`.
+2. Tag Chromium tests with `TC` and `US` IDs from `design/05-test-plan.md`.
+3. Run Playwright and optionally convert videos to GIFs with `python3 scripts/make_gifs.py` (requires `ffmpeg`).
+4. Visual evidence stays local in `e2e-evidence/` (gitignored) and auth storage stays in `playwright/.auth/` (gitignored and denied in `.claude/settings.json`) so screenshots, recordings, and session cookies are never committed.

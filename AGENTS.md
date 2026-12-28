@@ -39,6 +39,7 @@ One set of rules for Claude Code, Codex, Cursor, GitHub Copilot and any other to
 | `domains/` | Extra rules for one field. Trading is the worked example |
 | `requirements/` | The requirement files the skills write |
 | `design/` | The design files the skills write, after the requirements gate. Not in the starter |
+| `docs/` | Architecture & HITL governance guide (`docs/architecture.md`), PDF guides, banner and logo |
 | `scripts/` | Checks and unit tests in `scripts/tests/` (Python 3 stdlib only) |
 
 ## Start
