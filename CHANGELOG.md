@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- Added a design phase between confirmed requirements and code, with 9 new skills (22 → 31):
+- Added repository hero & Social Preview banner (`docs/banner.png`, 1280×640) to `README.md`, along with end-to-end Mermaid workflow/traceability diagrams, a Human Approval Checkpoints & Recording matrix, and a dedicated architecture & governance guide (`docs/architecture.md`).
+- Updated `.github/ISSUE_TEMPLATE/new-skill.md` and `AGENTS.md` to reflect the design phase and `docs/` architecture guide.
+- Merged design phase, self-review rule, and Chromium E2E testing (#6), adding 9 new skills (22 → 31):
   - `design-start`, `design-impact`, `design-architecture`, `design-deployment`, `design-test-plan`, `design-delivery-plan` and `design-review`, with templates for impact, HLD, LLD, sequence diagrams, ERD, environment variables, test cases and phases
-  - `dev-e2e-playwright` for browser end-to-end tests in Chromium, with a configuration, a screenshot fixture and a runnable example
+  - `dev-e2e-playwright` for browser end-to-end tests in Chromium, with a configuration, a hardened screenshot/video fixture (`evidence.ts`), and a runnable example
   - `agent-self-review`, always on: review the whole change, fix every Major, High and Medium issue, and review again until clean
 - Reviews now share one severity scale: Major, High, Medium and Low. `GATE: PASS` and `DESIGN: PASS` need no open finding above Low.
-- Added `scripts/make_gifs.py`, which turns Playwright videos into GIFs. Screenshots and GIFs stay in `e2e-evidence/`, which is ignored by Git.
-- Added `scripts/check_design.py` with unit tests. Its `--gate` checks that every Must is designed, delivered and tested, that serious side effects have tests, that secrets have no default value, and that the review matches the current requirements.
+- Added `scripts/make_gifs.py` (with unit tests and safe path/subprocess handling), which turns Playwright videos into GIFs. Screenshots and GIFs stay in `e2e-evidence/`, which is ignored by Git.
+- Added `scripts/check_design.py` with unit tests. Its `--gate` checks that every Must is designed, delivered and tested, that serious side effects have tests, that secrets have no default value, and that the review matches the current requirements fingerprint (`--fingerprint`).
+- Hardened `.claude/settings.json` to deny `Read(./playwright/.auth/**)` so saved browser auth state is never read by Claude Code.
 - Fixed `scripts/check_requirements.py` silently ignoring a requirement written with `*`, a number or an indent. It now reports the line.
 - CI runs the design check. Pull requests that change `design/` need the requirements gate. Product changes also need the design gate when a `design/` folder exists or is being deleted.
 - Updated `policies/owasp.md` to the OWASP Top 10:2025, added the item lists for Web, API, LLM and Agentic with test ideas, and added the Web Security Testing Guide.
@@ -25,7 +28,7 @@
   - `dev-code-reuse` (search-before-writing, single source of truth, modularity)
   - `dev-bugfix` (root-cause debugging with failing regression tests first)
 - Added `policies/owasp.md` and linked it from `policies/standards.md`.
-- Hardened `.claude/settings.json` to deny `Write(./requirements/confirmation.json)`, all `confirm_requirements.py` invocations, and private key reads (`*.pem`, `*.key`).
+- Hardened `.claude/settings.json` to deny `Edit(/requirements/confirmation.json)`, all `confirm_requirements.py` invocations, and private key reads (`*.pem`, `*.key`).
 - Fixed bugs and hardened validation in `scripts/check_requirements.py`, `scripts/confirm_requirements.py`, and `scripts/sync_skills.py` (schema validation, self-trace rejection, empty `source:`/`AC:` rejection, `UNVERIFIED` on `Must` check, YAML frontmatter validation, `.DS_Store` ignore).
 - Added zero-dependency Python `unittest` suites in `scripts/tests/` and wired them into GitHub Actions CI.
 - Updated `AGENTS.md`, Cursor rules, Copilot instructions/prompts, `README.md`, `CONTRIBUTING.md`, `CODEOWNERS`, and issue templates for public contributors.
