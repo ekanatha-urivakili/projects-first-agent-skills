@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "ask": ["Bash(python3 scripts/confirm_requirements.py:*)"],
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Edit(./requirements/confirmation.json)"]
+  }
+}

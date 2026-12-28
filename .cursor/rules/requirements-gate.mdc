@@ -1,0 +1,7 @@
+---
+description: Requirements come before architecture and code
+alwaysApply: true
+---
+Follow AGENTS.md. Do not propose architecture or write product code until `python3 scripts/check_requirements.py --gate` passes.
+If anything is unclear, ask with the req-clarify skill instead of guessing.
+Only a person runs scripts/confirm_requirements.py.
