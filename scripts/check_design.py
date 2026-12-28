@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Check the design files against the confirmed requirements.
 
-No option:     lines, IDs, traces and environment variables of whatever exists.
---gate:        also the requirements gate, every file present, every Must
-               delivered and tested, diagrams, nothing left to fill, review PASS.
---fingerprint: print the value that ties the review to the requirements now.
+No option:       lines, IDs, traces and environment variables of whatever exists.
+--gate:          also the requirements gate, every file present for the confirmed
+                 profile, every Must delivered and tested, diagrams, nothing left
+                 to fill, review PASS.
+--fingerprint:   print the value that ties the review to the requirements now.
+--min-profile P: require the confirmed profile to be at least P (lite/standard/strict).
 """
 import hashlib
 import pathlib
@@ -14,15 +16,6 @@ import sys
 import check_requirements as requirements
 
 FOLDER = pathlib.Path(__file__).resolve().parent.parent / "design"
-NEEDED = [
-    "01-impact",
-    "02-architecture",
-    "03-data-model",
-    "04-deployment",
-    "05-test-plan",
-    "06-delivery-plan",
-    "07-design-review",
-]
 TEST_KINDS = (
     "unit",
     "integration",
@@ -32,6 +25,57 @@ TEST_KINDS = (
     "security",
     "compliance",
 )
+DESIGN_PROFILES = {
+    "lite": {
+        "needed": [
+            "02-architecture",
+            "05-test-plan",
+            "06-delivery-plan",
+            "07-design-review",
+        ],
+        "test_kinds": ("unit", "integration", "security"),
+        "diagrams": (("02-architecture.md", "flowchart", None),),
+        "require_env": False,
+        "require_im": False,
+    },
+    "standard": {
+        "needed": [
+            "01-impact",
+            "02-architecture",
+            "04-deployment",
+            "05-test-plan",
+            "06-delivery-plan",
+            "07-design-review",
+        ],
+        "test_kinds": ("unit", "integration", "e2e", "regression", "security"),
+        "diagrams": (
+            ("02-architecture.md", "flowchart", None),
+            ("02-architecture.md", "sequenceDiagram", "sequence"),
+        ),
+        "require_env": True,
+        "require_im": True,
+    },
+    "strict": {
+        "needed": [
+            "01-impact",
+            "02-architecture",
+            "03-data-model",
+            "04-deployment",
+            "05-test-plan",
+            "06-delivery-plan",
+            "07-design-review",
+        ],
+        "test_kinds": TEST_KINDS,
+        "diagrams": (
+            ("02-architecture.md", "flowchart", None),
+            ("02-architecture.md", "sequenceDiagram", "sequence"),
+            ("03-data-model.md", "erDiagram", "erd"),
+        ),
+        "require_env": True,
+        "require_im": True,
+    },
+}
+NEEDED = DESIGN_PROFILES[requirements.DEFAULT_PROFILE]["needed"]
 KINDS = {
     "IM": ("High", "Medium", "Low"),
     "DC": ("New", "Changed", "Reused"),
@@ -42,7 +86,6 @@ KINDS = {
 DETAILS = {"TC": ("Expect",), "PH": ("Exit", "Rollback")}
 TOPICS = ("impact", "sequence", "erd", "env") + TEST_KINDS
 LINE = re.compile(r"^- \[((?:IM|DC|TC|PH)-\d+)\] (.*)$")
-OPTIONS = {"--gate", "--fingerprint"}
 ID_RE = re.compile(r"\b[A-Z]{2}-\d+\b")
 EVIDENCE_RE = re.compile(r"\bevidence:\s*[^,)\s]")
 NOT_APPLICABLE = re.compile(r"^N/A\s+([\w-]+)\s*(?::\s*(.*))?$")
@@ -50,10 +93,11 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 VARIABLE = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
-def fingerprint(folder=requirements.FOLDER):
+def fingerprint(folder=requirements.FOLDER, profile=None):
     """Identify the content of the confirmed requirement files."""
+    active = profile or requirements.active_profile(folder)
     total = hashlib.sha256()
-    for name in requirements.CONFIRMED:
+    for name in requirements.tracked_files(folder, active):
         path = folder / name
         total.update(name.encode())
         total.update((requirements.digest(path) if path.exists() else "").encode())
@@ -175,8 +219,9 @@ def structure(folder, required):
     return items, skipped, errors
 
 
-def coverage(items, required, skipped):
+def coverage(items, required, skipped, profile=requirements.DEFAULT_PROFILE):
     """Every Must is delivered and tested, and nothing planned is left out."""
+    spec = DESIGN_PROFILES[profile]
     errors = []
 
     def traced(prefix, kind=None):
@@ -214,19 +259,27 @@ def coverage(items, required, skipped):
     planned = {item["kind"] for key, item in items.items() if key.startswith("TC-")}
     errors += [
         f"no {kind} test and no 'N/A {kind}: reason' line"
-        for kind in TEST_KINDS
+        for kind in spec["test_kinds"]
         if kind not in planned and kind not in skipped
     ]
-    for prefix, topic in (("IM", "impact"), ("DC", None), ("PH", None)):
+    required_prefixes = [("DC", None), ("PH", None)]
+    if spec["require_im"]:
+        required_prefixes.insert(0, ("IM", "impact"))
+    for prefix, topic in required_prefixes:
         if topic not in skipped and not any(k.startswith(prefix) for k in items):
             hint = f" and no 'N/A {topic}: reason' line" if topic else ""
             errors.append(f"no {prefix} lines{hint}")
     return errors
 
 
-def ready(folder, items, skipped, required, required_folder):
-    errors = [f"missing {n}.md" for n in NEEDED if not (folder / f"{n}.md").exists()]
-    errors += coverage(items, required, skipped)
+def ready(folder, items, skipped, required, required_folder, profile=requirements.DEFAULT_PROFILE):
+    spec = DESIGN_PROFILES[profile]
+    errors = [
+        f"missing {n}.md"
+        for n in spec["needed"]
+        if not (folder / f"{n}.md").exists()
+    ]
+    errors += coverage(items, required, skipped, profile=profile)
     texts = {
         path.name: path.read_text(encoding="utf-8")
         for path in sorted(folder.glob("0[1-7]*.md"))
@@ -237,11 +290,7 @@ def ready(folder, items, skipped, required, required_folder):
                 errors.append(f"{name}:{number} still has a <fill: ...> to replace")
             if "UNVERIFIED" in line:
                 errors.append(f"{name}:{number} has an UNVERIFIED fact")
-    for name, diagram, topic in (
-        ("02-architecture.md", "flowchart", None),
-        ("02-architecture.md", "sequenceDiagram", "sequence"),
-        ("03-data-model.md", "erDiagram", "erd"),
-    ):
+    for name, diagram, topic in spec["diagrams"]:
         found = re.search(
             rf"^\s*(?:```|~~~)mermaid\b(?:[ \t]*\n(?:\s*(?:%%[^\n]*)?\n)*|\s+)\s*{diagram}\b",
             texts.get(name, ""),
@@ -251,7 +300,12 @@ def ready(folder, items, skipped, required, required_folder):
             hint = f" and no 'N/A {topic}: reason' line" if topic else ""
             errors.append(f"{name} has no Mermaid {diagram}{hint}")
     deployment = folder / "04-deployment.md"
-    if deployment.exists() and "env" not in skipped and not variables(deployment)[0]:
+    if (
+        spec["require_env"]
+        and deployment.exists()
+        and "env" not in skipped
+        and not variables(deployment)[0]
+    ):
         errors.append("04-deployment.md has no variable table and no 'N/A env: reason' line")
     review_path = folder / "07-design-review.md"
     if review_path.exists():
@@ -259,7 +313,7 @@ def ready(folder, items, skipped, required, required_folder):
         if re.findall(r"^DESIGN: (\w+)\s*$", review_prose, re.M) != ["PASS"]:
             errors.append("07-design-review.md needs exactly one verdict line: DESIGN: PASS")
         reviewed = re.findall(r"^Requirements: (\w+)\s*$", review_prose, re.M)
-        if reviewed != [fingerprint(required_folder)]:
+        if reviewed != [fingerprint(required_folder, profile=profile)]:
             errors.append(
                 "07-design-review.md was not written for the current requirements: "
                 "review the design again, then record the --fingerprint value"
@@ -267,28 +321,63 @@ def ready(folder, items, skipped, required, required_folder):
     return errors
 
 
+def parse_args(args):
+    gate = False
+    want_fingerprint = False
+    min_profile = None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--gate":
+            gate = True
+        elif arg == "--fingerprint":
+            want_fingerprint = True
+        elif arg == "--min-profile":
+            if i + 1 >= len(args):
+                return None, f"--min-profile requires one of: {', '.join(requirements.PROFILES)}"
+            value = args[i + 1]
+            if value not in requirements.PROFILES:
+                return None, (
+                    f"unknown profile: {value} "
+                    f"(choose from {', '.join(requirements.PROFILES)})"
+                )
+            min_profile = value
+            i += 1
+        else:
+            return None, f"unknown option: {arg}"
+        i += 1
+    return (gate, want_fingerprint, min_profile), None
+
+
 def main(argv=None, folder=FOLDER, required_folder=requirements.FOLDER):
     args = sys.argv[1:] if argv is None else argv
-    unknown = sorted(set(args) - OPTIONS)
-    if unknown:
-        print(f"unknown option: {' '.join(unknown)}", file=sys.stderr)
+    parsed, err = parse_args(args)
+    if err:
+        print(err, file=sys.stderr)
         return 2
-    if "--fingerprint" in args:
+    gate, want_fingerprint, min_profile = parsed
+    if want_fingerprint:
         print(fingerprint(required_folder))
         return 0
-    gate = "--gate" in args
     if not folder.exists() and not gate:
         print("OK: no design files yet")
         return 0
     required, problems = requirements.structure(required_folder)
+    profile = requirements.active_profile(required_folder)
     if gate:
-        problems += requirements.before_confirmation(required, required_folder)
-        problems += requirements.confirmation(required_folder)
+        problems += requirements.before_confirmation(
+            required, required_folder, profile=profile
+        )
+        problems += requirements.confirmation(
+            required_folder, items=required, min_profile=min_profile
+        )
     problems = [f"requirements: {p}" for p in problems]
     items, skipped, errors = structure(folder, required)
     problems += errors
     if gate:
-        problems += ready(folder, items, skipped, required, required_folder)
+        problems += ready(
+            folder, items, skipped, required, required_folder, profile=profile
+        )
     print("\n".join(problems) if problems else f"OK: {len(items)} design items")
     return 1 if problems else 0
 

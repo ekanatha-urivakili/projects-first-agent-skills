@@ -21,8 +21,8 @@
 
 AI coding agents are fast at writing code, which makes it easy to ship the wrong product, violate an API policy or law, skip OWASP security controls, hallucinate facts, or bypass human approval. This repository gives you:
 
-- **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed.
-- **A technical design gate** (`scripts/check_design.py --gate`) that verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
+- **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed, with **tiered governance profiles** (`lite`, `standard`, `strict`) and `--delta` re-confirmation for mid-sprint edits.
+- **A technical design gate** (`scripts/check_design.py --gate`) that follows the confirmed profile, verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
 - **33 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, system design (15 core concepts, caching, observability, database design, optional RBAC), backend architecture rules, frontend UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
 - **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
@@ -34,33 +34,33 @@ Every feature flows through three gated phases—with explicit **Human Approval 
 ```mermaid
 flowchart TD
     subgraph P1["Phase 1: Requirements (requirements/)"]
-        R1["req-start → 01-discovery .. 06-prd<br/>BR · CR · IR · LR · RR · SR · NF · US (AC:)"]
+        R1["req-start → profile: lite / standard / strict<br/>BR · CR · IR · LR · RR · SR · NF · US (AC:)"]
         R2["req-review → 07-readiness-review.md<br/>GATE: PASS (no Major/High/Medium open)"]
-        H1(["HUMAN APPROVAL #1<br/>req-confirm readback → Human runs<br/>python3 scripts/confirm_requirements.py"])
-        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies 11 SHA-256 hashes in<br/>requirements/confirmation.json"}
+        H1(["HUMAN APPROVAL #1<br/>req-confirm readback → Human runs<br/>confirm_requirements.py [--profile | --delta]"])
+        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies locked profile, file &amp; per-ID SHA-256 hashes<br/>in requirements/confirmation.json"}
         R1 --> R2 --> H1 --> G1
     end
 
     subgraph P2["Phase 2: Technical Design (design/)"]
-        D1["design-start → 01-impact (IM) · 02-architecture (DC)<br/>03-data-model (ERD) · 04-deployment (Env/Secrets)<br/>05-test-plan (TC) · 06-delivery-plan (PH)"]
+        D1["design-start → profile-scoped design files<br/>IM · DC · ERD · Env/Secrets · TC · PH"]
         DG["Design guidance during architecture, deployment and test planning<br/>design-backend for services and data · design-frontend for browser UI"]
         D2["design-review → 07-design-review.md<br/>DESIGN: PASS + Requirements: 16-char fingerprint"]
-        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Must coverage · diagrams · secrets · fingerprint"}
-        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
+        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Profile files · Must coverage · diagrams · secrets · fingerprint"}
+        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases &amp; irreversible steps"])
         D1 --> D2 --> G2 --> H2
         DG -.-> D1
     end
 
-    subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
+    subgraph P3["Phase 3: Engineering &amp; Release (One PH at a Time)"]
         E1["Build next PH phase<br/>dev-code-reuse · dev-testing · dev-bugfix"]
-        E2["Chromium E2E & Local Visual Evidence<br/>dev-e2e-playwright · scripts/make_gifs.py<br/>Saved locally in e2e-evidence/ (gitignored)"]
-        E3["Self-Review & PR Review<br/>agent-self-review (fix Major/High/Medium)<br/>req-pr-review · CI requirements.yml"]
-        H3(["HUMAN APPROVAL #3<br/>Human reviews phase evidence & PR,<br/>approves and merges to main"])
+        E2["Chromium E2E &amp; Local Visual Evidence<br/>dev-e2e-playwright · scripts/make_gifs.py<br/>Saved locally in e2e-evidence/ (gitignored)"]
+        E3["Self-Review &amp; PR Review<br/>agent-self-review (fix Major/High/Medium)<br/>req-pr-review · CI requirements.yml"]
+        H3(["HUMAN APPROVAL #3<br/>Human reviews phase evidence &amp; PR,<br/>approves and merges to main"])
         E1 --> E2 --> E3 --> H3
     end
 
     G1 -- "PASS" --> D1
-    G1 -- "FAIL / File edited" --> R2
+    G1 -- "FAIL / ID diff shown → --delta" --> R2
     H2 -- "Agreed" --> E1
     H2 -- "Needs req change" --> R1
     H3 -- "Next PH phase" --> E1
@@ -70,13 +70,25 @@ flowchart TD
 
 Use the design companion skills where they apply. [Backend design](.agents/skills/design-backend/SKILL.md) covers system design trade-offs, tenant isolation, safe retries, and recovery from partial failures. [Frontend design](.agents/skills/design-frontend/SKILL.md) covers browser security, library licensing, and accessibility. Record the decisions in the design files and give each adopted control a verification case in `05-test-plan.md`.
 
+## Tiered governance profiles
+
+Choose the rigor that matches your project risk without weakening HITL or OWASP guardrails. The human locks the profile inside `requirements/confirmation.json` when running `confirm_requirements.py --profile <name>`—an agent cannot downgrade it via CLI flags, and CI can enforce a minimum tier with `--min-profile`.
+
+| Profile | Best for | Requirements files (+ `open-questions.md`) | Design files | Non-negotiables always enforced |
+| --- | --- | --- | --- | --- |
+| **`lite`** | MVPs, prototypes, internal tools | `01-discovery` (`BR`), `05-risk` (`RR`/`SR`), `06-prd` (`US`), `07-readiness-review` | `02-architecture` (`flowchart`), `05-test-plan` (`unit`/`integration`/`security`), `06-delivery-plan`, `07-design-review` | Human TTY confirmation, SHA-256 + per-ID hashes, `GATE: PASS`, every `Must` -> `DC`/`TC`/`PH`, `SR` -> `security` test, secret `Default: none` |
+| **`standard`** | Production SaaS | `lite` + `03-brd`, `04-compliance` (`CR`), `05-nfr` (`NF`) | `lite` + `01-impact` (`IM`), `04-deployment` (env/secrets), `sequenceDiagram`, `e2e` & `regression` | Everything in `lite` + impact test coverage, compliance tests, env/secret table |
+| **`strict`** *(default)* | Regulated / enterprise | All 10 files (`01-discovery`..`07-readiness-review`) | All 7 files (`01-impact`..`07-design-review`), `erDiagram`, all 7 test kinds | Full 18-document traceability, ISO/compliance, integrations, logic/AI |
+
+> **Mid-sprint iteration (`--delta`):** When a confirmed requirement changes, `check_requirements.py --gate` reports the exact requirement IDs that changed (`changed: US-4; added: SR-2`), and the human can review and re-sign only the delta via `python3 scripts/confirm_requirements.py --delta`.
+
 ## Where human approval is required & recorded
 
 An AI agent can research, draft, test, and self-review—**only a human can confirm requirements, sign off on a design, authorise high-risk actions, or merge a pull request**.
 
 | Checkpoint | When it fires | What the AI cannot do | How a human approves | Where approval is recorded | How tampering or drift is caught |
 | --- | --- | --- | --- | --- | --- |
-| **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py` in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`confirmed_by`, ISO `date`, SHA-256 digests of all 11 confirmed files) | `check_requirements.py --gate` recomputes all 11 SHA-256 hashes; any edit invalidates confirmation and fails CI |
+| **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` or downgrade its locked profile | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py [--profile lite\|standard\|strict]` (or `--delta` on later edits) in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`profile`, `confirmed_by`, ISO `date`, SHA-256 digests of confirmed files and per-ID requirement hashes) | `check_requirements.py --gate` recomputes file and per-ID SHA-256 hashes; any edit invalidates confirmation, shows which IDs changed, and fails CI |
 | **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement edit breaks the match |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
 | **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | [CI](.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
@@ -115,7 +127,7 @@ flowchart LR
 2. Open the repository in your AI coding tool and say:
    > **Use the `req-start` skill to help me define requirements.**
 3. Answer the blocking questions in `requirements/open-questions.md` and work through discovery, compliance, OWASP security, risk, integrations, and testable user stories.
-4. When `requirements/07-readiness-review.md` records `GATE: PASS`, review the requirements yourself and confirm them in your terminal:
+4. When `requirements/07-readiness-review.md` records `GATE: PASS`, review the requirements yourself and confirm them in your terminal (pass `--profile lite` or `--profile standard` if you don't need the full `strict` set; use `--delta` on later edits):
    ```sh
    python3 scripts/confirm_requirements.py
    python3 scripts/check_requirements.py --gate
@@ -129,11 +141,17 @@ flowchart LR
 > The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`. Any later edit to a confirmed file invalidates `requirements/confirmation.json` and requires re-confirmation.
 
 ### Option 2: Add the kit to an existing repository
-Copy these paths into your repository root (merging with any existing instruction files or workflows):
-- `AGENTS.md`, `CLAUDE.md`
-- `.agents/skills/`, `.claude/`
-- `.cursor/rules/`, `.github/` (instructions, prompts, and workflow)
-- `policies/`, `domains/`, `requirements/`, `scripts/`
+Clone this repository locally and run the zero-dependency safe installer (preview first with `--dry-run`):
+```sh
+python3 scripts/install.py --target /path/to/your-repo --dry-run
+python3 scripts/install.py --target /path/to/your-repo
+```
+
+What `scripts/install.py` does safely:
+- Copies `.agents/skills/`, `.claude/skills/`, `.cursor/rules/`, `.github/instructions/`, `.github/prompts/`, `.github/workflows/requirements.yml`, `policies/`, `domains/`, and `scripts/`.
+- Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules.
+- Deep-merges `.claude/settings.json` `permissions.deny` rules without dropping your existing permissions.
+- Never overwrites or deletes existing files in `requirements/` or `design/`.
 
 Requirements still come first. Once their gate passes, `design-impact` maps your existing code (citing `path:line`) and what each requirement affects.
 
@@ -216,7 +234,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
-| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
+| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection
 

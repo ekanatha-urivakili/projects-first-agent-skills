@@ -229,6 +229,134 @@ class CheckRequirementsTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertFalse((folder / "confirmation.json").exists())
 
+    def test_lite_profile_passes_with_minimal_files_and_locks_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            files = {
+                "01-discovery.md": (
+                    "# Discovery\n"
+                    "- [BR-1] Must: Cut manual triage time by 50% (source: owner)\n"
+                ),
+                "05-risk.md": (
+                    "# Risk and security\n"
+                    "- [RR-1] Must: Require confirmation before deleting tickets (source: owner, trace: BR-1)\n"
+                    "- [SR-1] Must: Enforce RBAC on admin endpoints (source: OWASP, trace: RR-1)\n"
+                ),
+                "06-prd.md": (
+                    "# PRD\n"
+                    "- [US-1] Must: Triage incoming tickets (source: owner, trace: BR-1)\n"
+                    "  AC: Given a new ticket, when triaged, then priority is saved.\n"
+                ),
+                "07-readiness-review.md": "# Review\n\nGATE: PASS\n",
+                "open-questions.md": "# Open questions\n",
+            }
+            for name, content in files.items():
+                (folder / name).write_text(content, encoding="utf-8")
+
+            items, errors = cr.structure(folder)
+            self.assertEqual(errors, [])
+            self.assertEqual(cr.before_confirmation(items, folder, profile="lite"), [])
+            # Strict profile fails because 02-market..05-nfr are absent
+            self.assertTrue(cr.before_confirmation(items, folder, profile="strict"))
+
+            # Confirm with lite profile via mocked TTY
+            fake_stdin = mock.MagicMock()
+            fake_stdin.isatty.return_value = True
+            with mock.patch.object(sys, "stdin", fake_stdin), mock.patch(
+                "builtins.input", return_value="Ada"
+            ):
+                rc = confirm.main(folder, argv=["--profile", "lite"])
+            self.assertEqual(rc, 0)
+
+            saved = json.loads((folder / "confirmation.json").read_text(encoding="utf-8"))
+            self.assertEqual(saved["profile"], "lite")
+            self.assertIn("US-1", saved["items"])
+
+            # Gate passes with locked lite profile
+            self.assertEqual(cr.main(["--gate"], folder=folder), 0)
+            # --min-profile standard rejects lite
+            self.assertEqual(
+                cr.main(["--gate", "--min-profile", "standard"], folder=folder), 1
+            )
+            # Attempting to override confirmed profile fails
+            self.assertEqual(
+                cr.main(["--gate", "--profile", "strict"], folder=folder), 1
+            )
+
+            # Adding an extra requirement file after confirmation invalidates the gate
+            (folder / "04-compliance.md").write_text(
+                "- [CR-1] Must: Added after confirmation (source: owner, trace: BR-1)\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(cr.main(["--gate"], folder=folder), 1)
+
+    def test_strict_profile_cannot_be_downgraded_via_cli_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            write_valid_requirements(folder)
+            items, _ = cr.structure(folder)
+            (folder / "confirmation.json").write_text(
+                json.dumps(
+                    {
+                        "profile": "strict",
+                        "confirmed_by": "Ada",
+                        "date": "2026-12-28",
+                        "files": {n: cr.digest(folder / n) for n in cr.CONFIRMED},
+                        "items": cr.item_digests(items),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with mock.patch("sys.stdout", out):
+                rc = cr.main(["--gate", "--profile", "lite"], folder=folder)
+            self.assertEqual(rc, 1)
+            self.assertIn("cannot override confirmed profile 'strict'", out.getvalue())
+
+    def test_item_diff_and_delta_confirmation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            write_valid_requirements(folder)
+            fake_stdin = mock.MagicMock()
+            fake_stdin.isatty.return_value = True
+            with mock.patch.object(sys, "stdin", fake_stdin), mock.patch(
+                "builtins.input", return_value="Ada"
+            ):
+                self.assertEqual(confirm.main(folder), 0)
+
+            # Edit US-1 and add SR-2
+            prd = folder / "06-prd.md"
+            prd.write_text(
+                prd.read_text(encoding="utf-8").replace(
+                    "Review extracted invoice", "Review extracted invoice totals"
+                ),
+                encoding="utf-8",
+            )
+            risk = folder / "05-risk.md"
+            risk.write_text(
+                risk.read_text(encoding="utf-8")
+                + "- [SR-2] Should: Rate-limit upload endpoint (source: OWASP, trace: RR-1)\n",
+                encoding="utf-8",
+            )
+
+            errors = cr.confirmation(folder)
+            joined = "\n".join(errors)
+            self.assertIn("06-prd.md changed since it was confirmed", joined)
+            self.assertIn("changed: US-1", joined)
+            self.assertIn("added: SR-2", joined)
+
+            # Re-confirm via --delta
+            out = io.StringIO()
+            with mock.patch.object(sys, "stdin", fake_stdin), mock.patch(
+                "builtins.input", return_value="Ada"
+            ), mock.patch("sys.stdout", out):
+                rc = confirm.main(folder, argv=["--delta"])
+            self.assertEqual(rc, 0)
+            self.assertIn("Changed requirements:", out.getvalue())
+            self.assertIn("US-1", out.getvalue())
+            self.assertIn("SR-2", out.getvalue())
+            self.assertEqual(cr.confirmation(folder), [])
+
 
 if __name__ == "__main__":
     unittest.main()
