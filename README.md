@@ -5,7 +5,7 @@
 <h1 align="center">Projects First Agent Skills</h1>
 
 <p align="center">
-  Define what to build, what legal, security, and OWASP constraints apply, and who approved the requirements before your AI coding agent designs architecture or writes product code. Then plan how it fits the existing system—impact, HLD/LLD, ERD, deployment, tests, and phases—and enforce guardrails, anti-hallucination grounding, self-review, code reuse, root-cause bug fixing, and always-run-tests discipline during engineering.
+  <strong>Stop AI coding agents from building the wrong thing: enforce human-confirmed requirements, OWASP security, and a verified design gate before product code is written.</strong>
 </p>
 
 <p align="center">
@@ -17,17 +17,15 @@
 
 ---
 
-## Why this kit exists
+## The problem this kit solves
 
-AI coding agents are fast at writing code, which makes it easy to ship the wrong product, violate an API policy or law, skip OWASP security controls, hallucinate facts, or bypass human approval. This repository gives you:
+Most AI coding failures start with ambiguous scope, not bad syntax. Given a short prompt, an agent will confidently invent business rules, skip OWASP authorisation checks, violate third-party API terms, or bypass human review—and markdown prompt instructions alone are easy for an LLM to ignore.
 
-- **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed, with **tiered governance profiles** (`lite`, `standard`, `strict`) and `--delta` re-confirmation for mid-sprint edits.
-- **A technical design gate** (`scripts/check_design.py --gate`) that follows the confirmed profile, verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
-- **33 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, system design (15 core concepts, caching, observability, database design, optional RBAC), backend architecture rules, frontend UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
-- **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
-- **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
+**Projects First Agent Skills** combines **33 modular agent skills** with **zero-dependency Python gates, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI** so your agent clarifies scope, locks human-approved requirements (in `lite`, `standard`, or `strict` tiers), plans the design, and maps every `Must` requirement to automated tests before coding.
 
-## 60-second example: vague prompt to verified code
+---
+
+## 60-second before-and-after example
 
 Suppose someone asks an AI coding agent:
 > *"Build an invoice approval endpoint so our ops team can pay vendors faster."*
@@ -38,28 +36,85 @@ Suppose someone asks an AI coding agent:
 | No acceptance criteria or security threat model; bugs and OWASP BOLA flaws surface in production. | **2. Confirm (`req-review` -> `confirm_requirements.py`):** Produces traceable IDs (`BR-1`, `RR-1`, `SR-1` OWASP object auth, `US-1` + Given/When/Then `AC:`), passes `GATE: PASS`, and locks SHA-256 file + per-ID hashes in `confirmation.json` via human TTY. |
 | Agent refactors unrelated modules and skips negative security tests. | **3. Design & Build (`check_design.py --gate`):** Maps `US-1`/`SR-1` to component `DC-1`, tests `TC-1` (unit), `TC-2` (integration), `TC-3` (security 403 check), and delivery phase `PH-1` (`Exit:` + `Rollback:`) before product code starts. |
 
+---
+
+## The artifacts the agent produces
+
+Before product code is written, the kit produces a small, machine-checked set of Markdown files and a human-signed confirmation lock:
+
+```text
+requirements/
+  open-questions.md        # Blocking questions that must be answered before confirmation
+  01-discovery.md          # Problem, users, scope, non-goals (and BR-N in lite profile)
+  05-risk.md               # Risk bounds (RR-N) and OWASP security controls (SR-N)
+  06-prd.md                # Prioritized user stories (US-N) with Given/When/Then AC: lines
+  07-readiness-review.md   # Readiness audit ending with GATE: PASS
+  confirmation.json        # Human-signed via TTY: profile, name, date, file & per-ID SHA-256 hashes
+design/
+  02-architecture.md       # Mermaid flowchart + components (DC-N) traced to US/SR/RR
+  05-test-plan.md          # Test cases (TC-N + Expect:) covering every Must & security control
+  06-delivery-plan.md      # Delivery phases (PH-N + Exit: + Rollback:)
+  07-design-review.md      # DESIGN: PASS + 16-char Requirements: fingerprint
+e2e-evidence/              # Local Chromium screenshots & GIFs (gitignored, never committed)
+```
+
+*(In `standard` and `strict` profiles, additional requirement and design files such as `01-impact.md`, `03-data-model.md`, `04-compliance.md`, and `04-deployment.md` are also enforced.)*
+
+What the machine-checked lines look like:
+
 ```markdown
-# Snippet of what gets machine-checked before a single line of product code:
+# requirements/05-risk.md & 06-prd.md
 - [BR-1] Must: Reduce manual invoice payout time by 50% (source: ops lead)
 - [RR-1] Must: Require human approval for payouts above $5,000 (source: finance, trace: BR-1)
 - [SR-1] Must: Enforce server-side tenant & object authorisation on invoice payouts (source: OWASP API1, trace: RR-1)
 - [US-1] Must: Approve and trigger vendor payout with idempotency key (source: ops lead, trace: BR-1)
   AC: Given an approved invoice and duplicate request key, when submitted twice, then only one payout is created.
+
+# design/05-test-plan.md & 06-delivery-plan.md
+- [TC-3] security: Cross-tenant user attempting payout is rejected (trace: SR-1)
+  Expect: Returns 403 Forbidden and writes zero payout records.
+- [PH-1] Phase: Implement guarded payout endpoint (trace: DC-1, US-1, RR-1, SR-1, TC-1, TC-2, TC-3)
+  Exit: TC-1, TC-2, TC-3 pass.
+  Rollback: Disable payout route flag and revert handler.
 ```
 
-## How the kit handles hard cases
+---
 
-These failure modes are enforced by scripts and CI—not just prompt suggestions:
+## Installation for each host
 
-| Hard case | What happens automatically |
-| --- | --- |
-| **Conflicting stakeholder requirements** | `req-clarify` logs a `blocking:` question in `open-questions.md`; `check_requirements.py --gate` fails until a human resolves it and `req-review` confirms zero conflicts. |
-| **Technically infeasible requirement** | `design-start` forbids bending confirmed requirements inside `design/`; the agent must update `requirements/`, re-pass `req-review`, and get human `--delta` re-confirmation. |
-| **Scope change after confirmation** | Editing any confirmed file breaks SHA-256 hashes in `confirmation.json` and the 16-char `Requirements:` fingerprint in `07-design-review.md`. `check_requirements.py --gate` prints the exact IDs that changed (`changed: US-1; added: SR-2`), and the human re-signs via `confirm_requirements.py --delta`. |
-| **Missing acceptance criteria** | `check_requirements.py` fails immediately (`US-N has no acceptance criteria` or `empty AC: line`), and `check_design.py --gate` fails if any `Must` has no `TC` test case. |
-| **Agent tries to skip the gate and code** | `.claude/settings.json` denies `confirm_requirements.py` and edits to `confirmation.json`; `confirm_requirements.py` refuses non-TTY stdin; GitHub Actions [requirements.yml](.github/workflows/requirements.yml) blocks PRs touching `design/` or product paths unless `--gate` passes. |
+**Prerequisites:** Python 3 (standard library only—no packages to install) and an AI coding tool that reads project files.
 
-## Architecture & end-to-end workflow
+### Option 1: Start a new project from this template
+1. Click **Use this template** on GitHub (or download the [latest release](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest)).
+2. Open the repository in your AI coding tool and start Phase 1:
+   - **Claude Code:** `/req-start`
+   - **Codex:** `$req-start`
+   - **Cursor / GitHub Copilot / other `AGENTS.md` hosts:** Ask *"Use the `req-start` skill to help me define requirements."*
+3. Answer blocking questions in `requirements/open-questions.md`. When `requirements/07-readiness-review.md` records `GATE: PASS`, confirm in your terminal (pass `--profile lite` or `--profile standard` for lighter tiers; use `--delta` on later edits):
+   ```sh
+   python3 scripts/confirm_requirements.py
+   python3 scripts/check_requirements.py --gate
+   ```
+4. Once `--gate` passes, run `design-start`, verify `python3 scripts/check_design.py --gate`, agree to the design, and build one `PH` phase at a time.
+
+> The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`.
+
+### Option 2: Add the kit to an existing repository
+Clone this repository locally and run the zero-dependency safe installer (preview first with `--dry-run`):
+```sh
+python3 scripts/install.py --target /path/to/your-repo --dry-run
+python3 scripts/install.py --target /path/to/your-repo
+```
+
+What `scripts/install.py` does safely:
+- Copies `.agents/skills/`, `.claude/skills/`, `.cursor/rules/`, `.github/instructions/`, `.github/prompts/`, `.github/workflows/requirements.yml`, `policies/`, `domains/`, and `scripts/`.
+- Seeds `requirements/open-questions.md` only if missing—never overwrites or deletes existing files in `requirements/` or `design/`.
+- Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules.
+- Deep-merges `.claude/settings.json` `permissions.deny` rules without dropping your existing permissions.
+
+---
+
+## How the workflow works
 
 Every feature flows through three gated phases—with explicit **Human Approval Checkpoints** separating requirements, technical design, and merged code.
 
@@ -102,7 +157,7 @@ flowchart TD
 
 Use the design companion skills where they apply. [Backend design](.agents/skills/design-backend/SKILL.md) covers system design trade-offs, tenant isolation, safe retries, and recovery from partial failures. [Frontend design](.agents/skills/design-frontend/SKILL.md) covers browser security, library licensing, and accessibility. Record the decisions in the design files and give each adopted control a verification case in `05-test-plan.md`.
 
-## Tiered governance profiles
+### Tiered governance profiles
 
 Choose the rigor that matches your project risk without weakening HITL or OWASP guardrails. The human locks the profile inside `requirements/confirmation.json` when running `confirm_requirements.py --profile <name>`—an agent cannot downgrade it via CLI flags, and CI can enforce a minimum tier with `--min-profile`.
 
@@ -114,18 +169,30 @@ Choose the rigor that matches your project risk without weakening HITL or OWASP 
 
 > **Mid-sprint iteration (`--delta`):** When a confirmed requirement changes, `check_requirements.py --gate` reports the exact requirement IDs that changed (`changed: US-4; added: SR-2`), and the human can review and re-sign only the delta via `python3 scripts/confirm_requirements.py --delta`.
 
-## Where human approval is required & recorded
+### How the kit handles hard cases
+
+These failure modes are enforced by scripts and CI—not just prompt suggestions:
+
+| Hard case | What happens automatically |
+| --- | --- |
+| **Conflicting stakeholder requirements** | `req-clarify` logs a `blocking:` question in `open-questions.md`; `check_requirements.py --gate` fails until a human resolves it and `req-review` confirms zero conflicts. |
+| **Technically infeasible requirement** | `design-start` forbids bending confirmed requirements inside `design/`; the agent must update `requirements/`, re-pass `req-review`, and get human `--delta` re-confirmation. |
+| **Scope change after confirmation** | Editing any confirmed file breaks SHA-256 hashes in `confirmation.json` and the 16-char `Requirements:` fingerprint in `07-design-review.md`. `check_requirements.py --gate` prints the exact IDs that changed (`changed: US-1; added: SR-2`), and the human re-signs via `confirm_requirements.py --delta`. |
+| **Missing acceptance criteria** | `check_requirements.py` fails immediately (`US-N has no acceptance criteria` or `empty AC: line`), and `check_design.py --gate` fails if any `Must` has no `TC` test case. |
+| **Agent tries to skip the gate and code** | `.claude/settings.json` denies `confirm_requirements.py` and edits to `confirmation.json`; `confirm_requirements.py` refuses non-TTY stdin; GitHub Actions [requirements.yml](.github/workflows/requirements.yml) blocks PRs touching `design/` or product paths unless `--gate` passes. |
+
+### Where human approval is required & recorded
 
 An AI agent can research, draft, test, and self-review—**only a human can confirm requirements, sign off on a design, authorise high-risk actions, or merge a pull request**.
 
 | Checkpoint | When it fires | What the AI cannot do | How a human approves | Where approval is recorded | How tampering or drift is caught |
 | --- | --- | --- | --- | --- | --- |
 | **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` or downgrade its locked profile | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py [--profile lite\|standard\|strict]` (or `--delta` on later edits) in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`profile`, `confirmed_by`, ISO `date`, SHA-256 digests of confirmed files and per-ID requirement hashes) | `check_requirements.py --gate` recomputes file and per-ID SHA-256 hashes; any edit invalidates confirmation, shows which IDs changed, and fails CI |
-| **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement edit breaks the match |
+| **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the confirmed requirement files; any requirement edit breaks the match |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
 | **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | [CI](.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
 
-## End-to-end traceability
+### End-to-end traceability
 
 Every requirement, design component, test case, and delivery phase links together via machine-checked IDs:
 
@@ -150,50 +217,7 @@ flowchart LR
     PH --> CODE["Code, Tests &<br/>Chromium E2E"]
 ```
 
-## Quick start
-
-**Prerequisites:** Python 3 (standard library only—no packages to install) and an AI coding tool that reads project files.
-
-### Option 1: Start a new project from this template
-1. Click **Use this template** on GitHub (or download the [latest release](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest)).
-2. Open the repository in your AI coding tool and say:
-   > **Use the `req-start` skill to help me define requirements.**
-3. Answer the blocking questions in `requirements/open-questions.md` and work through discovery, compliance, OWASP security, risk, integrations, and testable user stories.
-4. When `requirements/07-readiness-review.md` records `GATE: PASS`, review the requirements yourself and confirm them in your terminal (pass `--profile lite` or `--profile standard` if you don't need the full `strict` set; use `--delta` on later edits):
-   ```sh
-   python3 scripts/confirm_requirements.py
-   python3 scripts/check_requirements.py --gate
-   ```
-5. Once `--gate` passes, say **Use the `design-start` skill**. It uses the applicable backend and frontend guidance while writing the impact, architecture, deployment, test and delivery plans in `design/`. Run the design gate, then review and explicitly agree to the design before coding.
-   ```sh
-   python3 scripts/check_design.py --gate
-   ```
-6. Build one phase at a time with `dev-code-reuse`, `dev-bugfix`, `dev-testing`, `dev-e2e-playwright`, `agent-self-review`, and `req-pr-review`.
-
-> The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`. Any later edit to a confirmed file invalidates `requirements/confirmation.json` and requires re-confirmation.
-
-### Option 2: Add the kit to an existing repository
-Clone this repository locally and run the zero-dependency safe installer (preview first with `--dry-run`):
-```sh
-python3 scripts/install.py --target /path/to/your-repo --dry-run
-python3 scripts/install.py --target /path/to/your-repo
-```
-
-What `scripts/install.py` does safely:
-- Copies `.agents/skills/`, `.claude/skills/`, `.cursor/rules/`, `.github/instructions/`, `.github/prompts/`, `.github/workflows/requirements.yml`, `policies/`, `domains/`, and `scripts/`.
-- Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules.
-- Deep-merges `.claude/settings.json` `permissions.deny` rules without dropping your existing permissions.
-- Never overwrites or deletes existing files in `requirements/` or `design/`.
-
-Requirements still come first. Once their gate passes, `design-impact` maps your existing code (citing `path:line`) and what each requirement affects.
-
-Verify everything locally:
-```sh
-python3 scripts/sync_skills.py --check
-python3 -m unittest discover -s scripts/tests -v
-python3 scripts/check_requirements.py
-python3 scripts/check_design.py
-```
+---
 
 ## Cross-host compatibility matrix
 
@@ -206,6 +230,38 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) using standard
 | **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/requirements-gate.mdc`](.cursor/rules/requirements-gate.mdc), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` / `design-start` | `requirements-gate.mdc` sets `alwaysApply: true` so gate, grounding, and self-review rules stay active in every chat/composer session. |
 | **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 12 reusable `.prompt.md` workflows. |
 | **Other `AGENTS.md` hosts** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` | Shares the exact same deterministic Python gates (`check_requirements.py`, `check_design.py`) and GitHub Actions CI. |
+
+---
+
+## When not to use it
+
+This kit is deliberately structured—skip it when the overhead outweighs the risk:
+
+- **Throwaway spikes, one-off scripts, or personal weekend experiments** with no users, secrets, external APIs, or production data.
+- **Trivial formatting, copy, or typo fixes** that do not change behaviour, interfaces, or security posture.
+- **Targeted bug fixes that strictly restore already-confirmed behaviour**—in an existing kit repo, use `dev-bugfix` directly without creating a new `design/` plan.
+- **Need speed without dropping safety?** Use `--profile lite` (4 requirement files + 4 design files) instead of `strict`.
+
+---
+
+## Verification & demonstrated guarantees
+
+Every enforcement claim in this repository is backed by zero-dependency automated tests (`scripts/tests/`) run on every PR in CI:
+
+```sh
+python3 scripts/sync_skills.py --check
+python3 -m unittest discover -s scripts/tests -v
+python3 scripts/check_requirements.py
+python3 scripts/check_design.py
+```
+
+What the 46 stdlib unit tests prove deterministically:
+- `confirm_requirements.py` refuses non-TTY stdin and cannot be run silently by an automated shell.
+- `check_requirements.py --gate` rejects missing `AC:` lines, `UNVERIFIED` facts on `Must` requirements, open `blocking:` questions, tampered files (including extra `0[1-6]*.md` files), and CLI `--profile` downgrade attempts, and prints exact added/changed/removed requirement IDs on drift.
+- `check_design.py --gate` rejects missing `Must` -> `DC`/`TC`/`PH` coverage, missing `security`/`compliance` tests, secrets with non-`none` defaults (without printing the leaked value), stale `Requirements:` fingerprints, and profiles below `--min-profile`.
+- `install.py` preserves existing `AGENTS.md` and `.claude/settings.json` rules idempotently and refuses to overwrite invalid JSON or install inside the kit repo itself.
+
+---
 
 ## Skills catalog (33 skills)
 
