@@ -75,10 +75,11 @@ def variables(path):
     """Check the environment variable table. Return its size and any errors."""
     names, errors, header = set(), [], None
     for number, line in prose(path):
-        if not line.startswith("|"):
+        stripped = line.lstrip()
+        if not stripped.startswith("|"):
             header = None
             continue
-        cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        cells = [cell.strip().strip("`") for cell in stripped.strip().strip("|").split("|")]
         if cells[0].lower() == "variable":
             header = [cell.lower() for cell in cells]
             errors += [
@@ -87,7 +88,7 @@ def variables(path):
                 if column.lower() not in header
             ]
             continue
-        if header is None or not cells[0].strip("-: "):
+        if header is None or all(not cell.strip("-: ") for cell in cells):
             continue
         name, row = cells[0], dict(zip(header, cells))
         where = f"{path.name}:{number} {name}"
@@ -108,7 +109,7 @@ def variables(path):
 def structure(folder, required):
     """Read design items, N/A topics and errors. `required` holds requirement items."""
     items, skipped, errors = {}, set(), []
-    for path in sorted(folder.glob("0[1-7]*.md")):
+    for path in sorted(folder.glob("0[1-6]*.md")):
         current = None
         for number, line in prose(path):
             where = f"{path.name}:{number}"
@@ -152,7 +153,9 @@ def structure(folder, required):
         if not colon or kind not in KINDS[prefix]:
             errors.append(f"{where} {key} must start with one of: {', '.join(KINDS[prefix])}")
         item["traces"] = (
-            set(ID_RE.findall(text.split("trace:", 1)[1])) if "trace:" in text else set()
+            set(ID_RE.findall(text.split("trace:", 1)[1].split(")", 1)[0]))
+            if "trace:" in text
+            else set()
         )
         if not item["traces"]:
             errors.append(f"{where} {key} has no trace")
@@ -239,18 +242,23 @@ def ready(folder, items, skipped, required, required_folder):
         ("02-architecture.md", "sequenceDiagram", "sequence"),
         ("03-data-model.md", "erDiagram", "erd"),
     ):
-        found = re.search(rf"^\s*```mermaid\s+{diagram}\b", texts.get(name, ""), re.M)
+        found = re.search(
+            rf"^\s*(?:```|~~~)mermaid\b(?:[ \t]*\n(?:\s*(?:%%[^\n]*)?\n)*|\s+)\s*{diagram}\b",
+            texts.get(name, ""),
+            re.M,
+        )
         if name in texts and topic not in skipped and not found:
             hint = f" and no 'N/A {topic}: reason' line" if topic else ""
             errors.append(f"{name} has no Mermaid {diagram}{hint}")
     deployment = folder / "04-deployment.md"
     if deployment.exists() and "env" not in skipped and not variables(deployment)[0]:
         errors.append("04-deployment.md has no variable table and no 'N/A env: reason' line")
-    review = texts.get("07-design-review.md")
-    if review is not None:
-        if re.findall(r"^DESIGN: (\w+)\s*$", review, re.M) != ["PASS"]:
+    review_path = folder / "07-design-review.md"
+    if review_path.exists():
+        review_prose = "\n".join(line for _, line in prose(review_path))
+        if re.findall(r"^DESIGN: (\w+)\s*$", review_prose, re.M) != ["PASS"]:
             errors.append("07-design-review.md needs exactly one verdict line: DESIGN: PASS")
-        reviewed = re.findall(r"^Requirements: (\w+)\s*$", review, re.M)
+        reviewed = re.findall(r"^Requirements: (\w+)\s*$", review_prose, re.M)
         if reviewed != [fingerprint(required_folder)]:
             errors.append(
                 "07-design-review.md was not written for the current requirements: "

@@ -22,8 +22,22 @@ def gif_name(video, source):
 
 def convert(video, gif):
     """Return an error message, or None when the GIF was written."""
-    command = ["ffmpeg", "-nostdin", "-y", "-loglevel", "error"]
-    command += ["-i", str(video), "-vf", FILTER, "-loop", "0", str(gif)]
+    command = [
+        "ffmpeg",
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+        str(video.resolve()),
+        "-vf",
+        FILTER,
+        "-loop",
+        "0",
+        str(gif.resolve()),
+    ]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:

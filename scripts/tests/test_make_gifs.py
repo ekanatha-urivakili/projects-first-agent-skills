@@ -70,6 +70,19 @@ class MakeGifsTests(unittest.TestCase):
         self.run_script(result=subprocess.CompletedProcess([], 1, "", "bad file"))
         self.assertEqual(list(self.target.iterdir()), [])
 
+    def test_ffmpeg_restricts_protocol_and_resolves_paths(self):
+        self.add_video("-dash/video.webm")
+        code, _, _, run = self.run_script()
+        self.assertEqual(code, 0)
+        command = run.call_args.args[0]
+        self.assertIn("-protocol_whitelist", command)
+        idx = command.index("-protocol_whitelist")
+        self.assertEqual(command[idx + 1], "file")
+        input_path = command[command.index("-i") + 1]
+        output_path = command[-1]
+        self.assertTrue(pathlib.Path(input_path).is_absolute())
+        self.assertTrue(pathlib.Path(output_path).is_absolute())
+
 
 if __name__ == "__main__":
     unittest.main()

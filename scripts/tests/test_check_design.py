@@ -234,6 +234,69 @@ class CheckDesignTests(unittest.TestCase):
             "07-design-review.md needs exactly one verdict line: DESIGN: PASS",
         )
 
+    def test_trace_does_not_leak_past_closing_parenthesis(self):
+        self.replace(
+            "06-delivery-plan.md",
+            "RR-1, SR-1, NF-1, DC-1, DC-2)",
+            "RR-1, SR-1, DC-1) Note: leaves NF-1 and DC-2 for later",
+        )
+        self.assert_problems(
+            "NF-1 is a Must that no phase delivers",
+            "02-architecture.md:24 DC-2 is in no phase",
+        )
+
+    def test_review_bullets_and_code_blocks_do_not_break_checks(self):
+        self.write(
+            "07-design-review.md",
+            "# Design review\n\n"
+            "- [DC-1] Checked and looks fine.\n"
+            "```text\nDESIGN: FAIL\nRequirements: 0000000000000000\n```\n\n"
+            f"Requirements: {cd.fingerprint(self.required)}\n\n"
+            "DESIGN: PASS\n",
+        )
+        self.assertEqual(self.run_check("--gate")[0], 0)
+
+    def test_review_verdict_inside_code_block_does_not_pass(self):
+        self.write(
+            "07-design-review.md",
+            f"```text\nRequirements: {cd.fingerprint(self.required)}\nDESIGN: PASS\n```\n",
+        )
+        code, problems = self.run_check("--gate")
+        self.assertEqual(code, 1)
+        self.assertIn(
+            "07-design-review.md needs exactly one verdict line: DESIGN: PASS",
+            problems,
+        )
+        self.assertTrue(
+            any("not written for the current requirements" in p for p in problems)
+        )
+
+    def test_mermaid_supports_tilde_fences_and_comments(self):
+        self.replace(
+            "02-architecture.md",
+            "```mermaid\nflowchart LR",
+            "~~~mermaid\n%% High-level design\nflowchart LR",
+        )
+        self.replace(
+            "02-architecture.md",
+            "    worker -->|minimum data| supplier\n```",
+            "    worker -->|minimum data| supplier\n~~~",
+        )
+        self.assertEqual(self.run_check("--gate")[0], 0)
+
+    def test_indented_variable_table_and_blank_name_secret_are_caught(self):
+        self.write(
+            "04-deployment.md",
+            "  | Variable | Secret | Default |\n"
+            "  |---|---|---|\n"
+            "  | | yes | leaked-value |\n",
+        )
+        code, problems = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("04-deployment.md:3  is not a valid variable name", problems)
+        self.assertIn("04-deployment.md:3  is a secret, so Default must be none", problems)
+        self.assertNotIn("leaked-value", "\n".join(problems))
+
 
 if __name__ == "__main__":
     unittest.main()
