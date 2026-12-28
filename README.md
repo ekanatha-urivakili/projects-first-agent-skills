@@ -1,58 +1,54 @@
-# Requirements first kit
+# Projects First Agent Skills
 
-For any product: settle what to build, what the law and the companies you depend on allow, and who confirmed it, **before** any architecture.
-By @ekanatha.ai, under the [MIT licence](LICENSE). Read [DISCLAIMER.md](DISCLAIMER.md) first.
+<img src="docs/logo.png" alt="Projects First logo, a checklist with a check mark" width="96" height="96">
 
-## Start in five steps
-1. Download the ZIP (green Code button on GitHub), unzip it and copy everything, including the hidden folders, into an empty Git repository.
-   On a Mac press Cmd+Shift+. in Finder to see them. In a repository that already has files such as AGENTS.md or .claude/settings.json, merge by hand.
-2. Open the folder in your AI tool.
-3. Say: **Use the req-start skill and start.**
-4. Answer its questions. It should stop and ask instead of guessing.
-5. When the review passes, confirm in your own terminal: `python3 scripts/confirm_requirements.py`
+Define what to build, what constraints apply, and who approved the requirements before your AI coding agent starts designing or writing product code.
 
-## Which tool reads what
-| Tool | Instructions | Skills | Call a skill |
-|---|---|---|---|
-| Claude Code | `CLAUDE.md`, which loads `AGENTS.md` | `.claude/skills` | `/req-pr-review` |
-| Codex | `AGENTS.md` | `.agents/skills` | `$req-pr-review` |
-| Cursor | `AGENTS.md`, `.cursor/rules` | `.agents/skills` | `/` then the name |
-| GitHub Copilot | `.github/copilot-instructions.md`, `AGENTS.md` | `.agents/skills` | ask by name, or `.github/prompts` |
+[![Requirements checks](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml/badge.svg)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml)
+[![Latest release](https://img.shields.io/github/v/release/ekanatha-urivakili/projects-first-agent-skills)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Folder rules checked 28 December 2026 in the docs of [Claude Code](https://code.claude.com/docs/en/skills), [Codex](https://learn.chatgpt.com/docs/build-skills?surface=cli),
-[Cursor](https://cursor.com/docs/skills) (that page now forwards to docs.grok.com) and [Copilot](https://docs.github.com/en/copilot/reference/customization-cheat-sheet).
-Cursor and Copilot can also read `.claude/skills`, so a skill may be listed twice. Both copies are the same.
+## Quick start
 
-## The 16 skills
-| Skill | Use it to |
-|---|---|
-| req-start | start, and find the next step |
-| req-clarify | ask instead of guessing |
-| req-discovery | define problem, users, scope |
-| req-market-research | compare what exists |
-| req-business | set goals, costs, risks |
-| req-compliance | check country rules |
-| req-standards | map to ISO 9001, 27001, 27701, 42001 and others |
-| req-integrations | check a company's API policy and limits |
-| req-logic-and-ai | define rules and AI output, and how they are judged |
-| req-risk | limit the worst outcomes |
-| req-quality | set speed, uptime, accessibility, cost |
-| req-product | write user stories with tests |
-| req-review | find gaps, pass or fail |
-| req-confirm | read back and get a person's confirmation |
-| req-pr-review | review a pull request |
-| req-domain-pack | add the rules of a new field |
+You need Python 3 and an AI coding tool that can read the project files. The included checks use the Python standard library.
 
-## Your field
-The skills are general. What is special about a field lives in [domains/](domains/README.md): trading is a worked example, and payments, health, children and decisions about people are short starters.
-Anything else: ask your AI tool to use `req-domain-pack`.
+1. Choose **Use this template** on GitHub to start a project, or download the source from the [latest release](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest). For an existing project, merge the kit files, including the hidden directories and any instructions or workflows you already have.
+2. Open the project in your AI tool and say **Use the req-start skill to help me define requirements.**
+3. Answer the blocking questions in `requirements/open-questions.md`. Work through scope, business rules, compliance, integrations, risk, and testable user stories with the agent.
+4. Once the review says `GATE: PASS`, review the requirements yourself. If they are ready, run these commands in your terminal:
 
-## The gate
-`python3 scripts/check_requirements.py --gate` passes only when every file exists, no blocking question is open, the review says PASS and a person's confirmation matches the files as they are now.
-The included GitHub workflow runs it on pull requests that add anything outside the kit's own folders. Make that check required in your branch rules, or it only warns.
-The confirmation is a record, not a signature: someone determined could still fake it.
+   ```sh
+   python3 scripts/confirm_requirements.py
+   python3 scripts/check_requirements.py --gate
+   ```
 
-A new kit fails the gate. That is the point.
+The starter deliberately fails the full gate until the requirements are complete, the review passes, and a person confirms the current files. If a confirmed file changes, review and confirm it again.
 
-## Found a mistake?
-Open an issue with the "Policy correction" form, with the official link.
+## Use it with your coding tool
+
+| Tool | Instructions and skills | Example |
+| --- | --- | --- |
+| Claude Code | [CLAUDE.md](CLAUDE.md) and [`.claude/skills/`](.claude/skills/) | `/req-start` |
+| Codex | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | `$req-start` |
+| Cursor | [AGENTS.md](AGENTS.md), [`.cursor/rules/`](.cursor/rules/), and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
+| GitHub Copilot | [Copilot instructions](.github/copilot-instructions.md), [skills](.agents/skills/), and [reusable prompts](.github/prompts/) | Ask for `req-start` |
+
+## Explore the kit
+
+| Area | What it covers |
+| --- | --- |
+| [Skills](.agents/skills/) | 16 skills for discovery, market research, business rules, compliance, requirements review, human confirmation, and pull request review |
+| [Agent instructions](AGENTS.md) | The requirements gate, evidence rules, and human approval workflow |
+| [Policy references](policies/) | Starting points for country rules, company APIs, and standards |
+| [Domain packs](domains/README.md) | A worked trading example and starters for payments, health, children, and decisions about people |
+| [Guides](docs/) | The Requirements First guide and Product Rules Handbook |
+
+## Continuous integration
+
+The [requirements workflow](.github/workflows/requirements.yml) checks skill synchronization and requirement formatting on pull requests and pushes to `main`. Pull requests that touch product paths must also pass the full gate. In repositories created from the kit, make the **check** status check required on your default branch to enforce it before merging.
+
+## Contribute
+
+Read [Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) before opening a pull request. Use the [issue templates](https://github.com/ekanatha-urivakili/projects-first-agent-skills/issues/new/choose) for feedback, policy corrections, or domain pack proposals. See the [Security Policy](SECURITY.md) for private vulnerability reporting and the [Changelog](CHANGELOG.md) for release history.
+
+The kit is available under the [MIT license](LICENSE). Read the [disclaimer](DISCLAIMER.md) before relying on its policy or domain references.

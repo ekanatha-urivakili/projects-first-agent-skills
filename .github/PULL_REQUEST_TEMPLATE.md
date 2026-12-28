@@ -1,13 +1,12 @@
 ## What changed and why
 
-## Requirement IDs
-<!-- e.g. US-4, RR-2 -->
+## Related issues or requirements
+<!-- Include relevant issue links or requirement IDs, when applicable. -->
 
-## Checks
-- [ ] `python3 scripts/check_requirements.py` passes
-- [ ] Changed facts have a link and a date
-- [ ] No keys or personal data
-- [ ] If confirmed files changed, a person has confirmed them again
+## Verification
+<!-- Describe the checks you ran and any risks to people, money, data, or licensing. -->
 
-## Risk to people, money, data or licences
-<!-- "None" needs a reason -->
+- [ ] Skill copies are synchronized and the requirements check passes.
+- [ ] Changed external claims have a source and date checked, or are marked `UNVERIFIED`.
+- [ ] The change contains no credentials or personal data.
+- [ ] A person has reconfirmed any changes to previously confirmed requirements.
