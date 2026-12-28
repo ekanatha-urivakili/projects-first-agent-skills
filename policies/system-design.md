@@ -17,10 +17,10 @@ Before adopting any concept in `design/02-architecture.md`, answer three questio
 | 99.9% ("three nines") | ≈ 8.8 hours downtime / year | Health checks, fast rollback, multi-instance |
 | 99.99% ("four nines") | ≈ 53 minutes downtime / year | Multi-AZ, automated failover, zero-downtime migrations |
 | 99.999% ("five nines") | ≈ 5 minutes downtime / year | Multi-region, strict blast-radius isolation |
-| 1M requests / day | ≈ 12 req/sec average | Peak traffic is often 3–10× average |
+| 1M requests / day | ≈ 12 req/sec average | Measure peak traffic independently |
 | Memory / SSD random read / same-datacenter round trip / intercontinental round trip | ≈ 100 ns / 150 µs / 0.5 ms / 150 ms | Keep hot reads in memory; minimize cross-region round trips |
 
-Sources — Read: downtime per year from the [Google SRE availability table](https://sre.google/sre-book/availability-table/); latencies from [Latency numbers every programmer should know](https://gist.github.com/jboner/2841832) (about 2012, so orders of magnitude only). The 3–10× peak is a rule of thumb: `UNVERIFIED` for your product. Measure your own system before a number supports a decision.
+Sources — Read: downtime per year from the [Google SRE availability table](https://sre.google/sre-book/availability-table/); latencies from [Latency numbers every programmer should know](https://gist.github.com/jboner/2841832) (about 2012, so orders of magnitude only). Measure your own system before a number supports a decision.
 
 ## The 15 core concepts by growth tier
 
@@ -35,7 +35,7 @@ Sources — Read: downtime per year from the [Google SRE availability table](htt
 
 | # | Concept | Reach for it when… | The price you pay | Skip it ("not yet") when… | Test / verification idea (`TC`) |
 | --- | --- | --- | --- | --- | --- |
-| 3 | **Horizontal Scaling** | One server is the capacity ceiling or an unacceptable single point of failure | Servers must be stateless; sessions/baskets move to a shared store; fleet debugging & deploys | One right-sized server meets `NF` uptime and peak load with headroom | Kill one instance mid-session; verify next request succeeds on another instance without lost state |
+| 3 | **Horizontal Scaling** | One server is the capacity ceiling or an unacceptable single point of failure | Replica-local state needs a routing, replication or recovery strategy. Fleets add debugging and deployment overhead | One right-sized server meets `NF` uptime and peak load with headroom | Kill one instance mid-session; verify next request succeeds on another instance without lost state |
 | 4 | **Load Balancing** | A fleet exists and traffic must spread across healthy instances | Balancer itself needs redundancy; misconfigured health checks can eject healthy nodes | Only one application instance exists | Simulate hung process (accepts TCP, fails HTTP health check); verify fast ejection from rotation |
 | 5 | **Content Delivery (CDN)** | Static public assets (images, scripts, public catalogues) are slow for distant users | Only safe for public, identical content; wrong cache headers can leak private user data; purge lag | Users are local or all responses are private/personalized | Audit `Cache-Control` / `Vary` headers; verify private endpoints return `no-store` and versioned static assets hit edge cache |
 
@@ -52,10 +52,10 @@ Sources — Read: downtime per year from the [Google SRE availability table](htt
 
 | # | Concept | Reach for it when… | The price you pay | Skip it ("not yet") when… | Test / verification idea (`TC`) |
 | --- | --- | --- | --- | --- | --- |
-| 10 | **Database Replication** | Read traffic swamps a single database or you need a standby for failover | Async follower lag causes stale reads; the newest writes not yet replicated can be lost on failover | Indexing and caching already keep primary CPU/IO well within budget | Write then immediately read on a read-your-own-write path (must route to leader); rehearse failover RPO/RTO |
+| 10 | **Database Replication** | Read traffic swamps a single database or you need a standby for failover | Async follower lag causes stale reads; the newest writes not yet replicated can be lost on failover | One node meets both load and recovery targets | Write and immediately read through the documented consistency path. Rehearse failover against RPO and RTO |
 | 11 | **Database Sharding** | Data volume or write throughput outgrows a single machine even with replicas | Cross-shard joins/aggregates become scatter-gather; hot shards; rebalancing is high-risk surgery | Vertical scaling, archiving, and partitioning on one database still fit | Test hot-key distribution and verify top queries include the shard key without scatter-gather |
 | 12 | **Consistent Hashing** | Adding or removing cache/storage nodes reshuffles nearly all keys and floods the database | Uneven arcs without virtual nodes; hot keys still overload one node; operational complexity | Single cache/DB node or managed service handles partitioning transparently | Add/remove a node in test; verify roughly `1/N` keys remap and virtual nodes keep distribution balanced |
-| 13 | **CAP Theorem** | Distributed state spans nodes/regions where network partitions can occur | Must explicitly choose per data class: refuse requests (**CP**) or serve potentially stale/conflicting data (**AP**) | Single-node database with no multi-node split-brain path | Partition test per data class: verify money/inventory paths fail closed (CP) while read-only catalogues degrade gracefully (AP) |
+| 13 | **CAP Theorem** | Distributed state spans nodes/regions where network partitions can occur | During a partition, a distributed read/write service cannot guarantee both linearizable consistency and a successful response to every request reaching a healthy replica. Specify the required behaviour per operation | Single-node database with no multi-node split-brain path | Partition replicas and verify which operations must reject or wait and which can return results within a defined staleness bound |
 | 14 | **Distributed Transactions (Sagas)** | One business workflow spans multiple services/databases where single-DB ACID is impossible | Intermediate states are visible to users; every step needs an idempotent compensating undo; outbox/orchestrator state | One database can commit the workflow in a single local ACID transaction | Fail step 2 of a 3-step saga; verify compensating action runs backwards and is idempotent on retry |
 | 15 | **Fault Tolerance** | A slow or failing dependency can exhaust threads/connections and cascade across the app | Retries can cause retry storms; fallbacks serve partial/stale data; every safeguard must be tested by injecting failure | No external dependencies (still enforce internal timeouts and resource bounds) | Inject latency/5xx on one dependency; verify timeout, backoff+jitter, circuit breaker open/half-open, bulkhead isolation, and graceful degradation |
 
@@ -73,7 +73,7 @@ Always required at a level matched to system size (documented in `design/02-arch
 ### RBAC / ABAC Authorization (Optional)
 Use simple authenticated ownership checks first; adopt **RBAC** (Role-Based Access Control) or **ABAC** (Attribute-Based Access Control) when requirements define multiple roles, tenants, or delegated permissions:
 - **When to skip**: Single-user tools or apps where every authenticated user has identical capabilities on their own resources (still enforce server-side object ownership checks, and note the skip in the Decisions table of `design/02-architecture.md` rather than using a bare `N/A` topic line).
-- **When required**: Multi-tenant SaaS, admin/moderator/billing roles, approval workflows, or regulated domains (`CR`/`SR`).
+- **When to adopt**: Use RBAC or ABAC when confirmed requirements distinguish actions by role or attributes, such as tenant membership, delegated approvals or a compliance control (`CR`/`SR`). Require tenant isolation for every tenant-scoped operation, including when all users have the same role.
 - **Rules**: Deny by default; enforce on the server on every endpoint/resolver (never rely on client-hidden buttons; before using a JWT claim, verify the signature with an allowed algorithm, issuer, audience and expiry, then scope and revocation); document a `Role × Resource × Action` matrix in `design/02-architecture.md`; test both positive access and refusal for every role in the "Who may do what" table of `design/05-test-plan.md` (`401` not signed in, `403` not allowed, or `404` where even the record's existence is private) (`policies/owasp.md` A01/API1/API5).
 
 ### Database Design Fundamentals
@@ -84,7 +84,8 @@ Documented in `design/03-data-model.md`:
 - **Lifecycle & migrations**: Record personal-data retention/deletion per entity (`CR`); use **expand → migrate → contract** so old and new app versions run safely together; never drop columns/tables without human approval (`agent-guardrails`).
 - **Connection management**: Bound pool sizes per service instance so horizontal scaling does not exhaust database max connections.
 
-## Official pointers (for deeper reading)
+## Sources and pointers
+- [Gilbert and Lynch’s CAP theorem paper](https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf) — checked 28 December 2026.
 - Twelve-Factor App (Stateless Processes, Factor VI) — Pointer: [12factor.net/processes](https://12factor.net/processes)
 - OpenTelemetry (Logs, Metrics, Traces) — Pointer: [opentelemetry.io/docs](https://opentelemetry.io/docs/)
 - W3C Trace Context — Pointer: [w3.org/TR/trace-context](https://www.w3.org/TR/trace-context/)
