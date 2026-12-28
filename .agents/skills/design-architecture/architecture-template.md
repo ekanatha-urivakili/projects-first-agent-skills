@@ -30,11 +30,12 @@ flowchart LR
 | Module path | <fill: path> |
 | Inputs and validation | <fill: fields, types, limits> |
 | Outputs | <fill: fields; nothing the caller may not see> |
-| Who may call it | <fill: role and object-level check, on the server> |
+| Who may call it | <fill: role, optional RBAC/ABAC permission, and object-level check on the server> |
 | Business rules | <fill: LR ids and the one module that holds them> |
-| Timeouts, retries, idempotency | <fill: numbers, idempotency key, how an unknown result is checked> |
+| Caching | <fill: key format, TTL, invalidation, staleness bound, or none> |
+| Timeouts, retries, idempotency | <fill: numbers, idempotency key, circuit breaker/bulkhead, how an unknown result is checked> |
 | Limits | <fill: rate, size, page, cost> |
-| Logs and metrics | <fill: events, without secrets or personal data> |
+| Logs, metrics and traces | <fill: structured events, correlation ID, RED/USE metrics, without secrets or personal data> |
 
 | Interface | Request | Success | Errors | Compatible with old clients? |
 |---|---|---|---|---|

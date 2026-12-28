@@ -15,6 +15,8 @@ Run `python3 scripts/check_requirements.py --gate` first. If it fails, stop and 
 | 5 | design-delivery-plan | 06-delivery-plan.md | PH |
 | 6 | design-review | 07-design-review.md | |
 
+Companion guides used during steps 2–4: `design-backend` (15 core system design concepts, backend architecture rules, caching, observability, database design, optional RBAC) and `design-frontend` (UI design libraries, React/Next.js/Angular/Vue/TypeScript/Vite/Tailwind/CSS/HTML/JS architecture, accessibility and browser security).
+
 Each skill has templates beside it. Copy the template, then replace every `<fill: ...>`.
 Read the files that exist, then run the first step that is missing. Run `python3 scripts/check_design.py` after each step.
 Product code starts when `python3 scripts/check_design.py --gate` passes and a person has agreed to the design.

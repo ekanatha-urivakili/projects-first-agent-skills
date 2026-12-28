@@ -23,7 +23,7 @@ AI coding agents are fast at writing code, which makes it easy to ship the wrong
 
 - **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed.
 - **A technical design gate** (`scripts/check_design.py --gate`) that verifies every `Must` requirement is designed, delivered in a phase, and tested, that serious side effects have tests, that secrets have no default values, and that the design review matches the exact fingerprint of the confirmed requirements.
-- **31 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
+- **33 modular agent skills** covering discovery, compliance, ISO/standards, OWASP 2025 security, impact analysis, HLD/LLD/ERD architecture, system design (15 core concepts, caching, observability, database design, optional RBAC), backend architecture rules, frontend UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), deployment, test planning, Chromium Playwright e2e (with local GIF/screenshot evidence), self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
 - **Defense-in-depth enforcement** combining cross-tool instructions, `.claude/settings.json` permission deny rules, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
 
@@ -43,10 +43,12 @@ flowchart TD
 
     subgraph P2["Phase 2: Technical Design (design/)"]
         D1["design-start → 01-impact (IM) · 02-architecture (DC)<br/>03-data-model (ERD) · 04-deployment (Env/Secrets)<br/>05-test-plan (TC) · 06-delivery-plan (PH)"]
+        DG["Design guidance during architecture, deployment and test planning<br/>design-backend for services and data · design-frontend for browser UI"]
         D2["design-review → 07-design-review.md<br/>DESIGN: PASS + Requirements: 16-char fingerprint"]
         G2{"HARD GATE 2<br/>check_design.py --gate<br/>Must coverage · diagrams · secrets · fingerprint"}
         H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
         D1 --> D2 --> G2 --> H2
+        DG -.-> D1
     end
 
     subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
@@ -66,6 +68,8 @@ flowchart TD
 
 > See **[docs/architecture.md](docs/architecture.md)** for the full confirmation sequence diagram, exact `confirmation.json` schema, defense-in-depth enforcement layers, and CI path-filtering rules.
 
+Use the design companion skills where they apply. [Backend design](.agents/skills/design-backend/SKILL.md) covers system design trade-offs, tenant isolation, safe retries, and recovery from partial failures. [Frontend design](.agents/skills/design-frontend/SKILL.md) covers browser security, library licensing, and accessibility. Record the decisions in the design files and give each adopted control a verification case in `05-test-plan.md`.
+
 ## Where human approval is required & recorded
 
 An AI agent can research, draft, test, and self-review—**only a human can confirm requirements, sign off on a design, authorise high-risk actions, or merge a pull request**.
@@ -75,7 +79,7 @@ An AI agent can research, draft, test, and self-review—**only a human can conf
 | **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py` in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`confirmed_by`, ISO `date`, SHA-256 digests of all 11 confirmed files) | `check_requirements.py --gate` recomputes all 11 SHA-256 hashes; any edit invalidates confirmation and fails CI |
 | **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement edit breaks the match |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
-| **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, local Chromium screenshots/GIFs (`e2e-evidence/`), PR diff, and CI `check` status; approves & merges | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | `.github/workflows/requirements.yml` runs `sync_skills.py --check`, unit tests, and both `--gate` checks on PRs |
+| **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | [CI](.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
 
 ## End-to-end traceability
 
@@ -96,6 +100,7 @@ flowchart LR
     OTHER -->|"Every Must"| TC
     CRRR -->|"compliance"| TC
     SR -->|"security"| TC
+    DC -.->|"Verify adopted design decisions"| TC
     DC --> PH["PH-N<br/>Exit + Rollback"]
     TC -->|"Run at exit"| PH
     PH --> CODE["Code, Tests &<br/>Chromium E2E"]
@@ -115,7 +120,7 @@ flowchart LR
    python3 scripts/confirm_requirements.py
    python3 scripts/check_requirements.py --gate
    ```
-5. Once `--gate` passes, say **Use the `design-start` skill**. It writes the impact, architecture, deployment, test and phase plans in `design/`. Agree to the design, then check it:
+5. Once `--gate` passes, say **Use the `design-start` skill**. It uses the applicable backend and frontend guidance while writing the impact, architecture, deployment, test and delivery plans in `design/`. Run the design gate, then review and explicitly agree to the design before coding.
    ```sh
    python3 scripts/check_design.py --gate
    ```
@@ -150,7 +155,7 @@ python3 scripts/check_design.py
 | **GitHub Copilot** | [Copilot instructions](.github/copilot-instructions.md), [`.agents/skills/`](.agents/skills/), and [reusable prompts](.github/prompts/) | Ask for `req-start` |
 | **Other `AGENTS.md` tools** | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
 
-## Skills catalog (31 skills)
+## Skills catalog (33 skills)
 
 All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirrored to [`.claude/skills/`](.claude/skills/) via `python3 scripts/sync_skills.py`.
 
@@ -187,6 +192,8 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`design-start`](.agents/skills/design-start/SKILL.md) | Entry point: picks the next design step, sets the line format, holds the design gate |
 | [`design-impact`](.agents/skills/design-impact/SKILL.md) | `01-impact.md` (`IM`) — how each requirement fits the existing system, what it affects, side effects, what must stay the same |
 | [`design-architecture`](.agents/skills/design-architecture/SKILL.md) | `02-architecture.md` (`DC`) and `03-data-model.md` — HLD, LLD, sequence diagrams, ERD, migration, decisions |
+| [`design-backend`](.agents/skills/design-backend/SKILL.md) | Applies the 15 system design concepts, backend architecture rules, database design, caching, observability & optional RBAC |
+| [`design-frontend`](.agents/skills/design-frontend/SKILL.md) | Plans UI design libraries (React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind, CSS, HTML, JS), styling, a11y & browser security |
 | [`design-deployment`](.agents/skills/design-deployment/SKILL.md) | `04-deployment.md` — environments, environment variables, secrets, pipeline, rollout, rollback, monitoring |
 | [`design-test-plan`](.agents/skills/design-test-plan/SKILL.md) | `05-test-plan.md` (`TC`) — unit, integration, e2e, regression, performance, security (OWASP), ISO and compliance cases |
 | [`design-delivery-plan`](.agents/skills/design-delivery-plan/SKILL.md) | `06-delivery-plan.md` (`PH`) — implementation details, exit criteria and rollback for each phase |
@@ -206,7 +213,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | Area | What it covers |
 | --- | --- |
 | [Architecture & governance guide](docs/architecture.md) | Deep dive on the 3-phase flow, confirmation & fingerprint handshake, `confirmation.json` schema, defense-in-depth layers, and Playwright evidence pipeline |
-| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas for each OWASP item and evidence ideas for each standard) |
+| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
 | [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |

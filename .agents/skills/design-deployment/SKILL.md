@@ -18,6 +18,6 @@ Output: `design/04-deployment.md`. Start from [template.md](template.md).
 6. **Order of release**: migration, backend, workers, frontend, flag. Say which orders are unsafe.
 7. **Rollout**: start small or behind a flag that is off. Give numbers that mean continue, stop or roll back.
 8. **Rollback**: exact steps, time needed, who decides, and what can't be undone. Rehearse it in staging, and prove that a backup restores.
-9. **Watching it**: health checks, metrics, logs, alerts and an owner, tied to the NF targets.
+9. **Watching it (observability)**: health and readiness probes, structured logs (no secrets or unnecessary PII), RED/USE metrics, correlation/trace IDs, queue/DLQ depth, alerts and an owner, tied to the NF targets (`policies/system-design.md`).
 
 Deploying to production, changing permissions and spending money each need a person's approval (`agent-guardrails`). This skill plans the release; it does not perform it.

@@ -33,6 +33,7 @@ flowchart TD
     subgraph P2["Phase 2: Technical Design (design/)"]
         D1["design-start & design-impact<br/>01-impact.md (IM + evidence: path:line)"]
         D2["design-architecture<br/>02-architecture.md (DC, HLD, LLD, Sequence)<br/>03-data-model.md (ERD)"]
+        DG["Companion skills where applicable<br/>design-backend · design-frontend"]
         D3["design-deployment<br/>04-deployment.md (Env vars, Secrets, Rollback)"]
         D4["design-test-plan<br/>05-test-plan.md (TC across 7 test kinds)"]
         D5["design-delivery-plan<br/>06-delivery-plan.md (PH + Exit + Rollback)"]
@@ -41,6 +42,9 @@ flowchart TD
         H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
 
         D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> G2 --> H2
+        DG -.-> D2
+        DG -.-> D3
+        DG -.-> D4
     end
 
     subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
@@ -62,6 +66,15 @@ flowchart TD
 
 > **Exception for targeted bug fixes:** A bug fix that strictly restores already-confirmed behaviour without changing an interface, stored data, configuration, or permissions can use `dev-bugfix` directly without creating a new `design/` plan.
 
+### Backend and frontend design guidance
+
+| Companion skill | Design decisions | Verification in `05-test-plan.md` |
+| --- | --- | --- |
+| [Backend design](../.agents/skills/design-backend/SKILL.md) | Justify adopted patterns against the confirmed requirements. Record tenant boundaries, cache behaviour, retry and deduplication rules, and observability in the architecture, data and deployment plans as applicable. See [system design](../policies/system-design.md) and [backend architecture](../policies/backend-architecture.md). | Cover concurrent duplicate requests, a timeout after an operation succeeds, and a crash between the database commit and event publication where those failure modes apply. |
+| [Frontend design](../.agents/skills/design-frontend/SKILL.md) | For browser UIs, record library and licence decisions, accessibility targets, and the boundary between server-only and browser-visible data in the architecture. See the [frontend UI policy](../policies/frontend-ui.md). | Cover critical journeys and refusal states in Chromium. Combine automated accessibility scans with keyboard and assistive-technology checks. |
+
+`design-review` checks that the adopted patterns and libraries serve confirmed requirements or address a concrete bottleneck. The design gate checks file structure, traceability and coverage. A person reviews the decisions before implementation.
+
 ---
 
 ## 2. Human Approval Checkpoints & Where Approvals Are Recorded
@@ -73,7 +86,7 @@ A core principle of this kit is that **an AI agent can draft, check, and review,
 | **1. Requirements Confirmation** | After `requirements/07-readiness-review.md` records `GATE: PASS`, before any `design/` or product code | Cannot run `scripts/confirm_requirements.py` (requires interactive TTY and is denied in `.claude/settings.json`); cannot create or edit `requirements/confirmation.json` | Reads the one-page plain-language readback (`req-confirm`), then runs `python3 scripts/confirm_requirements.py` in their own terminal and types their name | **`requirements/confirmation.json`** — stores `confirmed_by`, ISO `date`, and SHA-256 digests of all 11 confirmed files | `scripts/check_requirements.py --gate` recomputes SHA-256 over all 11 files (`\r\n` normalized to `\n`). Any edit invalidates confirmation and fails CI |
 | **2. Technical Design Sign-Off** | After `design/07-design-review.md` records `DESIGN: PASS` and `check_design.py --gate` passes, before product code | Cannot bend a confirmed requirement to fit a design; cannot bypass `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, architectural decisions, phases, and irreversible steps, then explicitly agrees | **`design/07-design-review.md`** (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) plus PR/review sign-off | `scripts/check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement change mismatches the fingerprint and fails the gate |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss actions, auth/billing/compliance changes, new third-party APIs or AI models, external publishes, or unapproved scope/legal/money trade-offs | Gives explicit approval in chat, issue, or PR before the agent executes | Conversation decision, `requirements/open-questions.md` / updated requirement files, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
-| **4. Phase & Pull Request Merge** | End of each delivery phase (`PH`) and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI checks | Reviews test results, local Chromium screenshots/GIFs (`e2e-evidence/`), PR diff, and CI `check` status; approves and merges | **GitHub Pull Request** review approval, merge commit, and GitHub Actions `check` run | `.github/workflows/requirements.yml` runs `sync_skills.py --check`, unit tests, and both `--gate` checks; branch protection requires `check` |
+| **4. Phase & Pull Request Merge** | End of each delivery phase (`PH`) and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI checks | Reviews test results, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | **GitHub Pull Request** review approval, merge commit, and GitHub Actions `check` run | [CI](../.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
 
 ### Approval Sequence (Confirmation & Fingerprint Handshake)
 
@@ -94,7 +107,8 @@ sequenceDiagram
     Agent->>ReqGate: python3 scripts/check_requirements.py --gate
     ReqGate-->>Agent: PASS (all 11 file digests match confirmation.json)
 
-    Agent->>DesignGate: Writes design/01..06 & runs --fingerprint
+    Note over Agent: Applies backend or frontend guidance where relevant while drafting design/01..06
+    Agent->>DesignGate: Runs --fingerprint
     DesignGate-->>Agent: 16-char SHA-256 fingerprint of the 11 requirement files
     Agent->>Agent: Records DESIGN: PASS + Requirements: <fingerprint> in 07-design-review.md
     Agent->>DesignGate: python3 scripts/check_design.py --gate
@@ -169,6 +183,7 @@ flowchart LR
     US -->|"Every Must tested"| TC
     SR -->|"security test"| TC
     CR -->|"compliance test"| TC
+    DC -.->|"Verify adopted design decisions"| TC
 
     DC -->|"Every DC delivered"| PH["PH-N + Exit: + Rollback:<br/>Delivery Phases<br/>06-delivery-plan.md"]
     TC -->|"Every TC run at exit"| PH

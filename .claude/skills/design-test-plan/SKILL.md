@@ -21,6 +21,7 @@ Output: `design/05-test-plan.md` with TC ids. Start from [template.md](template.
 3. **Performance**: state load, data size, environment, duration and pass mark (p95, error rate, cost). A result without them proves nothing. Never load-test production or a supplier's live service without written permission.
 4. **Security**: go through the test tables in `policies/owasp.md` for the lists that apply: Web, API, LLM and Agentic. Record each item as a TC id or a reason it does not apply. Every Must SR has a `security` test. Test only systems you are allowed to test.
 5. **ISO and compliance**: use the evidence table in `policies/standards.md`. Every Must CR has a `compliance` test. Some are checks by a person: name who looks at what, and the record kept. Passing them does not make a product certified or compliant (`req-standards`).
-6. For each TC give the exact expected result in `Expect:`, whether it is automated or manual, its test data, and where it runs: every change, nightly or before release.
-7. Use synthetic data only.
-8. A kind that does not apply gets `N/A <kind>: reason`. "No time" is not a reason.
+6. **Adopted concepts**: for each caching, queue, scaling, resilience or role decision in `design/02-architecture.md`, use the test idea in `policies/system-design.md`; for a web UI, use section 3 of `policies/frontend-ui.md`.
+7. For each TC give the exact expected result in `Expect:`, whether it is automated or manual, its test data, and where it runs: every change, nightly or before release.
+8. Use synthetic data only.
+9. A kind that does not apply gets `N/A <kind>: reason`. "No time" is not a reason.

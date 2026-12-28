@@ -17,7 +17,7 @@ Output: `design/02-architecture.md` with DC ids and `design/03-data-model.md`. S
 5. **Data model**: an ERD with keys, relations and cardinality. For each entity: owner, personal data, retention and deletion, indexes for the known queries, and expected size.
 6. **Migration**: use expand, migrate, contract, so old and new versions run together. Give the backfill, the check that it worked, and the way back. Deleting data needs a person's approval.
 7. **Decisions**: options considered, choice, reason, cost, and what would change your mind. Check versions, limits and prices on the official page, with link and date.
-8. **Quality and security**: show which part of the design meets each NF, RR and SR. Go through `policies/owasp.md` for every entry point.
-9. New dependency, supplier, AI model or data store: ask a person first (`agent-guardrails`).
+8. **Quality, security, backend & frontend rules**: show which part of the design meets each NF, RR and SR. Go through `policies/owasp.md` for every entry point. Apply `design-backend` (`policies/system-design.md`, `policies/backend-architecture.md`) for backend/system scaling, caching, observability, database design and optional RBAC, and `design-frontend` (`policies/frontend-ui.md`) for web UI libraries, styling, accessibility and client boundaries.
+9. New dependency, UI library, supplier, AI model or data store: ask a person first (`agent-guardrails`).
 
 Use the simplest design that meets the numbers in the requirements. Follow the repository's existing patterns unless a decision says why not.
