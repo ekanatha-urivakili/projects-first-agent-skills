@@ -8,6 +8,7 @@ Use the [issue templates](https://github.com/ekanatha-urivakili/projects-first-a
 
    ```sh
    python3 scripts/sync_skills.py --check
+   python3 -m unittest discover -s scripts/tests -v
    python3 scripts/check_requirements.py
    git diff --check
    ```
