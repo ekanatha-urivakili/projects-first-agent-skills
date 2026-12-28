@@ -32,7 +32,7 @@ flowchart TD
 
     subgraph P2["Phase 2: Technical Design (design/)"]
         D1["design-start & design-impact<br/>01-impact.md (IM + evidence: path:line)"]
-        D2["design-architecture<br/>02-architecture.md (DC, HLD, LLD, Sequence)<br/>03-data-model.md (ERD)"]
+        D2["design-architecture<br/>+ design-backend · design-frontend<br/>02-architecture.md (DC, HLD, LLD, Sequence)<br/>03-data-model.md (ERD)"]
         D3["design-deployment<br/>04-deployment.md (Env vars, Secrets, Rollback)"]
         D4["design-test-plan<br/>05-test-plan.md (TC across 7 test kinds)"]
         D5["design-delivery-plan<br/>06-delivery-plan.md (PH + Exit + Rollback)"]

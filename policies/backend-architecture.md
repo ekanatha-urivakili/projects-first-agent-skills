@@ -21,7 +21,7 @@ These rules apply across backend stacks (Node.js/TypeScript, Python, Go, Java, C
 - **Object-level & function-level checks**: Always verify both *can this principal perform this action?* (function/role) and *does this principal own or have access to this specific record?* (object/tenant scope) (`policies/owasp.md` A01, API1, API5).
 - **Optional RBAC / ABAC**:
   - Skip full RBAC when a single user role + ownership check satisfies all requirements (record why in the Decisions table of `design/02-architecture.md`).
-  - When multi-role or multi-tenant permissions are required, centralise policy evaluation in one authorisation module, define a `Role × Resource × Action` matrix in `design/02-architecture.md`, and write negative (`403`) tests for every privileged action.
+  - When multi-role or multi-tenant permissions are required, centralise policy evaluation in one authorisation module, define a `Role × Resource × Action` matrix in `design/02-architecture.md`, and write refusal tests for every privileged action (which status to return: `policies/system-design.md`, RBAC / ABAC).
 - **Least-privilege credentials**: Separate service credentials per environment and per datastore/integration; rotate secrets without downtime (`design-deployment`).
 
 ## 4. Database design & data access
@@ -40,9 +40,10 @@ These rules apply across backend stacks (Node.js/TypeScript, Python, Go, Java, C
 - **Stampede protection**: For hot keys, use request coalescing (singleflight), probabilistic early refresh, or staggered TTLs so expiry does not flood the database.
 
 ## 6. Concurrency, idempotency & resilience
-- **Idempotency on side effects**: Every payment, order, email, webhook consumer, or state-changing retryable endpoint must accept and persist an idempotency key with a unique constraint.
+- **Idempotency on side effects**: Every payment, order, email, webhook consumer, or other state change that is not naturally idempotent and could be repeated must accept and persist an idempotency key. Make it unique per caller and operation, so one caller can never receive another's stored result, and refuse the same key with a different payload.
 - **Timeouts everywhere**: Set explicit connect and read/request timeouts on every outbound HTTP call, DB query, cache call, and queue operation.
 - **Safe retries**: Retry only transient errors on idempotent operations, using bounded attempts, exponential backoff, and jitter to prevent retry storms.
+- **Unknown results**: A timeout on a side effect does not mean it failed. Mark it unknown, then check its status, or retry with the same idempotency key if the other side documents that it honours one. If it supports neither, stop and hand it to a person (`req-risk`).
 - **Containment**: Wrap flaky or critical external dependencies in circuit breakers and bulkhead connection/worker pools; define explicit graceful degradation (`policies/system-design.md` #15).
 - **Async safety**: Use transactional outbox or verified enqueueing when publishing events/jobs after a DB write; ensure dead-letter queues (DLQs) are monitored and replayable.
 

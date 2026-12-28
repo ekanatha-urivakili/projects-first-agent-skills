@@ -4,10 +4,12 @@ description: Plan UI design libraries, component architecture, styling, accessib
 ---
 # Frontend and UI design rules
 
-Read `policies/frontend-ui.md`. Record UI components, library choices, accessibility targets and security boundaries in `design/02-architecture.md` and `design/05-test-plan.md`. If the project has no browser UI (for example a CLI, library or API-only service), skip this skill and note why in `design/02-architecture.md`.
+Needs confirmed requirements: if `python3 scripts/check_requirements.py --gate` fails, stop and use `req-start`. Normally `design-architecture` brings you here; if there is no `design/` yet, begin with `design-start`.
+
+Read `policies/frontend-ui.md`. Record UI components, library choices, accessibility targets and security boundaries in `design/02-architecture.md` and `design/05-test-plan.md`. If the project has no browser UI (for example a CLI, library or API-only service), skip this skill and note why in a sentence in `design/02-architecture.md` (not an `N/A frontend:` line, which `check_design.py` rejects).
 
 1. **Follow the repository first**: if the codebase already uses a frontend framework and UI component library, extend it rather than adding a second component library (`dev-code-reuse`). Proposing a new UI library needs a person's approval (`agent-guardrails`) and an entry in the Decisions table of `design/02-architecture.md`.
-2. **Choose UI libraries by evidence**: evaluate options in `policies/frontend-ui.md` (React/Next.js, Angular, Vue/Nuxt, TypeScript, Vite, Tailwind, CSS, HTML, JavaScript) against WCAG 2.2 AA accessibility, SSR/RSC compatibility, bundle size, theming/design-token fit, licence and active maintenance. Verify current versions and licences on the official page with link and date (`agent-grounding`).
+2. **Choose UI libraries by evidence**: evaluate options in `policies/frontend-ui.md` (React/Next.js, Angular, Vue/Nuxt, TypeScript, Vite, Tailwind, CSS, HTML, JavaScript) against WCAG 2.2 AA accessibility, SSR/RSC compatibility, bundle size, theming/design-token fit, licence and active maintenance. Verify the current version, and the licence of that exact version, on the official page with link and date (`agent-grounding`). A commercial licence or licence key is a person's decision.
 3. **Rendering and state boundaries**:
    - Separate server state (fetched/cached API data) from local UI state.
    - For Next.js or SSR frameworks, keep server-only logic and secrets strictly on the server and push interactive client boundaries to leaf components.
