@@ -43,10 +43,12 @@ flowchart TD
 
     subgraph P2["Phase 2: Technical Design (design/)"]
         D1["design-start → 01-impact (IM) · 02-architecture (DC)<br/>03-data-model (ERD) · 04-deployment (Env/Secrets)<br/>05-test-plan (TC) · 06-delivery-plan (PH)"]
+        DG["Design guidance during architecture, deployment and test planning<br/>design-backend for services and data · design-frontend for browser UI"]
         D2["design-review → 07-design-review.md<br/>DESIGN: PASS + Requirements: 16-char fingerprint"]
         G2{"HARD GATE 2<br/>check_design.py --gate<br/>Must coverage · diagrams · secrets · fingerprint"}
         H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
         D1 --> D2 --> G2 --> H2
+        DG -.-> D1
     end
 
     subgraph P3["Phase 3: Engineering & Release (One PH at a Time)"]
@@ -66,6 +68,8 @@ flowchart TD
 
 > See **[docs/architecture.md](docs/architecture.md)** for the full confirmation sequence diagram, exact `confirmation.json` schema, defense-in-depth enforcement layers, and CI path-filtering rules.
 
+Use the design companion skills where they apply. [Backend design](.agents/skills/design-backend/SKILL.md) covers system design trade-offs, tenant isolation, safe retries, and recovery from partial failures. [Frontend design](.agents/skills/design-frontend/SKILL.md) covers browser security, library licensing, and accessibility. Record the decisions in the design files and give each adopted control a verification case in `05-test-plan.md`.
+
 ## Where human approval is required & recorded
 
 An AI agent can research, draft, test, and self-review—**only a human can confirm requirements, sign off on a design, authorise high-risk actions, or merge a pull request**.
@@ -75,7 +79,7 @@ An AI agent can research, draft, test, and self-review—**only a human can conf
 | **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py` in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`confirmed_by`, ISO `date`, SHA-256 digests of all 11 confirmed files) | `check_requirements.py --gate` recomputes all 11 SHA-256 hashes; any edit invalidates confirmation and fails CI |
 | **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement edit breaks the match |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
-| **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, local Chromium screenshots/GIFs (`e2e-evidence/`), PR diff, and CI `check` status; approves & merges | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | `.github/workflows/requirements.yml` runs `sync_skills.py --check`, unit tests, and both `--gate` checks on PRs |
+| **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | [CI](.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
 
 ## End-to-end traceability
 
@@ -96,6 +100,7 @@ flowchart LR
     OTHER -->|"Every Must"| TC
     CRRR -->|"compliance"| TC
     SR -->|"security"| TC
+    DC -.->|"Verify adopted design decisions"| TC
     DC --> PH["PH-N<br/>Exit + Rollback"]
     TC -->|"Run at exit"| PH
     PH --> CODE["Code, Tests &<br/>Chromium E2E"]
@@ -115,7 +120,7 @@ flowchart LR
    python3 scripts/confirm_requirements.py
    python3 scripts/check_requirements.py --gate
    ```
-5. Once `--gate` passes, say **Use the `design-start` skill**. It writes the impact, architecture, deployment, test and phase plans in `design/`. Agree to the design, then check it:
+5. Once `--gate` passes, say **Use the `design-start` skill**. It uses the applicable backend and frontend guidance while writing the impact, architecture, deployment, test and delivery plans in `design/`. Run the design gate, then review and explicitly agree to the design before coding.
    ```sh
    python3 scripts/check_design.py --gate
    ```

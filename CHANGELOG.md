@@ -7,6 +7,7 @@
   - `policies/backend-architecture.md` & `design-backend`: Backend layering, API contracts, optional RBAC, database design/indexing/migrations, caching contracts, idempotency/resilience, and observability rules.
   - `policies/frontend-ui.md` & `design-frontend`: UI design library selection matrix and architecture rules for React, Next.js, Angular, Vue, TypeScript, Vite, Tailwind CSS, CSS, HTML, and JavaScript, covering WCAG accessibility, design tokens, RSC/SSR boundaries, and browser security.
   - Added `.github/prompts/backend-design.prompt.md` and `.github/prompts/frontend-design.prompt.md`, and wired the new policies into `design-start`, `design-architecture` (+ `architecture-template.md`), `design-deployment`, `design-test-plan`, `design-review`, and `req-pr-review`.
+  - Updated the README and architecture diagrams to show where the companion skills apply and how their decisions feed deployment, testing, and review.
 - Added repository hero & Social Preview banner (`docs/banner.png`, 1280×640) to `README.md`, along with end-to-end Mermaid workflow/traceability diagrams, a Human Approval Checkpoints & Recording matrix, and a dedicated architecture & governance guide (`docs/architecture.md`) (#7).
 - Updated `.github/ISSUE_TEMPLATE/new-skill.md` and `AGENTS.md` to reflect the design phase and `docs/` architecture guide.
 - Merged design phase, self-review rule, and Chromium E2E testing (#6), adding 9 new skills (22 → 31):
