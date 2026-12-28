@@ -1,6 +1,14 @@
 {
   "permissions": {
-    "ask": ["Bash(python3 scripts/confirm_requirements.py:*)"],
-    "deny": ["Read(./.env)", "Read(./.env.*)", "Edit(./requirements/confirmation.json)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Edit(/requirements/confirmation.json)",
+      "Bash(python3 scripts/confirm_requirements.py:*)",
+      "Bash(python scripts/confirm_requirements.py:*)",
+      "Bash(./scripts/confirm_requirements.py:*)"
+    ]
   }
 }

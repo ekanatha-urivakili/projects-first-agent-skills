@@ -4,10 +4,14 @@ Use the [issue templates](https://github.com/ekanatha-urivakili/projects-first-a
 
 1. Fork the repository and create a branch from `main`. Read [AGENTS.md](AGENTS.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 2. For skill changes, edit the canonical copies in `.agents/skills/`, then run `python3 scripts/sync_skills.py` to regenerate the Claude Code copies. For policy changes, include the official source and date checked, or mark the claim `UNVERIFIED`.
+
+   The standard-library checker supports a flat subset of YAML frontmatter. Use one top-level string field per line, with unquoted keys and a non-empty `name` and `description`. Start unquoted values with a letter. Use single quotes for values that contain `: `, ` #`, or a YAML keyword such as `null`, and double any embedded single quote. Double quotes also work for strings that need no escapes. Put long descriptions on one line or move extra detail to the Markdown body.
+
 3. Run the same baseline checks used in continuous integration:
 
    ```sh
    python3 scripts/sync_skills.py --check
+   python3 -m unittest discover -s scripts/tests -v
    python3 scripts/check_requirements.py
    git diff --check
    ```

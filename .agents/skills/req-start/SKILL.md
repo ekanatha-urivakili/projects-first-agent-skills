@@ -17,10 +17,13 @@ If not, and the field is regulated or handles money, health, children or safety,
 | 2 | req-market-research | 02-market.md |
 | 3 | req-business | 03-brd.md |
 | 4 | req-compliance, req-standards, req-integrations | 04-compliance.md, 04-integrations.md |
-| 5 | req-logic-and-ai, req-risk, req-quality | 05-logic.md, 05-risk.md, 05-nfr.md |
+| 5 | req-logic-and-ai, req-risk, req-security, req-quality | 05-logic.md, 05-risk.md, 05-nfr.md |
 | 6 | req-product | 06-prd.md |
 | 7 | req-review | 07-readiness-review.md |
 | 8 | req-confirm | a person writes confirmation.json with the script |
+
+Always active across every step: `agent-grounding` (no hallucinations or assumptions) and `agent-guardrails` (HITL checkpoints and prompt-injection defense).
+After `--gate` passes, use `dev-code-reuse`, `dev-bugfix`, `dev-testing`, and `req-pr-review`.
 
 Read the files that exist, then run the first step that is missing or has a blocking question.
 Step 4 can send you back: a law or API term can remove a feature. Update the earlier file when it does.
@@ -28,7 +31,7 @@ Match the depth to the product. For a small internal tool a file may be a few li
 
 ## Rules for every file
 - Requirement line: `- [ID] Must|Should|Could|Wont: statement (source: ..., trace: ID)`. A long line may continue on indented lines.
-- ID prefixes: BR business, CR compliance, IR integration, LR logic and AI, RR risk, NF quality, US user story.
+- ID prefixes: BR business, CR compliance, IR integration, LR logic and AI, RR risk, SR security, NF quality, US user story.
 - A user story has indented `AC:` lines (Given / When / Then).
 - `trace:` names the requirement it serves. BR lines have no trace.
 - One testable statement per line, with a number where one applies.

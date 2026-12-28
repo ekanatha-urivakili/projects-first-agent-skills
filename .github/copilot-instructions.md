@@ -1,7 +1,9 @@
 # Copilot instructions
-Follow AGENTS.md in the repository root. The skills are in `.agents/skills`.
+Follow `AGENTS.md` in the repository root. The canonical skills are in `.agents/skills/`.
 
-- This repository is in its requirements phase. Do not suggest architecture or product code until `python3 scripts/check_requirements.py --gate` passes.
-- Ask when something is unclear. Do not guess a business, legal, money or safety decision.
-- In code review, use the req-pr-review skill. Flag first: secrets, an action that can happen twice or can't be undone, a missing limit, an API term or law being broken, a fact with no source or date.
-- Never create or edit `requirements/confirmation.json`.
+- Requirements gate: do not suggest architecture or product code until `python3 scripts/check_requirements.py --gate` passes.
+- Grounding & guardrails: follow `agent-grounding` and `agent-guardrails`. Do not hallucinate APIs, symbols, or test results, and do not guess a business, legal, money, privacy, or safety decision (`req-clarify`).
+- Security & OWASP: use `req-security` and `policies/owasp.md` alongside `req-risk` and `req-standards`.
+- Engineering (after `--gate` passes): follow `dev-code-reuse`, `dev-bugfix`, and `dev-testing` (always run tests and report exact output).
+- Code review: use `req-pr-review`. Flag first: secrets, OWASP/security flaws, harmful/duplicate actions, missing limits or HITL confirmation, broken API terms or laws, untested `AC:` lines, and unverified facts.
+- Never run `scripts/confirm_requirements.py` or create/edit `requirements/confirmation.json`.

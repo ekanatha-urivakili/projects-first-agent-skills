@@ -24,6 +24,8 @@ You need Python 3 and an AI coding tool that can read the project files. The inc
 
 The starter deliberately fails the full gate until the requirements are complete, the review passes, and a person confirms the current files. If a confirmed file changes, review and confirm it again.
 
+Claude Code's project settings deny writes to the confirmation file through its built-in file tools and deny matching shell commands. For enforced human-only approval, use filesystem permissions that keep the confirmation file outside the agent's write access while allowing the human reviewer to update it. See [Claude Code permission rules](https://code.claude.com/docs/en/permissions).
+
 ## Use it with your coding tool
 
 | Tool | Instructions and skills | Example |
@@ -37,9 +39,9 @@ The starter deliberately fails the full gate until the requirements are complete
 
 | Area | What it covers |
 | --- | --- |
-| [Skills](.agents/skills/) | 16 skills for discovery, market research, business rules, compliance, requirements review, human confirmation, and pull request review |
-| [Agent instructions](AGENTS.md) | The requirements gate, evidence rules, and human approval workflow |
-| [Policy references](policies/) | Starting points for country rules, company APIs, and standards |
+| [Skills](.agents/skills/) | 22 skills for requirements (discovery, compliance, standards, OWASP security, review, confirmation), agent guardrails & grounding (HITL, anti-hallucination), and engineering (code reuse, bug fixing, always-run-tests, PR review) |
+| [Agent instructions](AGENTS.md) | The requirements gate, guardrails, grounding, testing discipline, and human approval workflow |
+| [Policy references](policies/) | Starting points for country rules, company APIs, ISO/compliance standards, and OWASP security |
 | [Domain packs](domains/README.md) | A worked trading example and starters for payments, health, children, and decisions about people |
 | [Guides](docs/) | The Requirements First guide and Product Rules Handbook |
 
