@@ -2,3 +2,7 @@
 .env.*
 __pycache__/
 .DS_Store
+playwright/.auth/
+playwright-report/
+test-results/
+e2e-evidence/

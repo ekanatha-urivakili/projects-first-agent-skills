@@ -1,0 +1,37 @@
+---
+name: design-start
+description: Start here after the requirements gate passes and before product code. Plans how confirmed requirements fit the existing system - impact, architecture, data, deployment, tests and phases - and holds the design gate.
+---
+# Technical design workflow
+
+Run `python3 scripts/check_requirements.py --gate` first. If it fails, stop and use `req-start`: there is no design before confirmed requirements.
+
+| Step | Skill | Writes in design/ | IDs |
+|---|---|---|---|
+| 1 | design-impact | 01-impact.md | IM |
+| 2 | design-architecture | 02-architecture.md, 03-data-model.md | DC |
+| 3 | design-deployment | 04-deployment.md | |
+| 4 | design-test-plan | 05-test-plan.md | TC |
+| 5 | design-delivery-plan | 06-delivery-plan.md | PH |
+| 6 | design-review | 07-design-review.md | |
+
+Each skill has templates beside it. Copy the template, then replace every `<fill: ...>`.
+Read the files that exist, then run the first step that is missing. Run `python3 scripts/check_design.py` after each step.
+Product code starts when `python3 scripts/check_design.py --gate` passes and a person has agreed to the design.
+
+## When a full design is not needed
+- A bug fix that restores confirmed behaviour: use `dev-bugfix`. Come back here if it changes an interface, stored data, configuration or permissions.
+- Match the depth to the change. A small feature may need a few lines per file. Say why a file is short; don't skip it.
+
+## Rules for every file
+- One line per item, long lines may continue on indented lines:
+  - `- [IM-1] High|Medium|Low: effect (evidence: path/to/file:line, trace: US-1)`
+  - `- [DC-1] New|Changed|Reused: component and its job (trace: US-1, RR-1)`
+  - `- [TC-1] unit|integration|e2e|regression|performance|security|compliance: check (trace: US-1)` with an indented `Expect:` line
+  - `- [PH-1] Phase: goal (trace: US-1, DC-1)` with indented `Exit:` and `Rollback:` lines
+- `trace:` names the requirement or design IDs the item serves.
+- Something that does not apply gets its own line with a reason: `N/A erd: stores no data`. Topics: impact, sequence, erd, env, and the seven test kinds.
+- Diagrams are Mermaid in the Markdown file, so they are reviewed as text and change with the code.
+- Claims about the existing system cite a file you have read (`agent-grounding`). Unknown is `UNVERIFIED`, which fails the gate.
+- A design that needs a different requirement goes back to the requirement file, its review and a person's confirmation. Never bend the requirement here.
+- Never write a secret, a real host name that is private, or personal data in a design file.

@@ -19,5 +19,5 @@ Start from `policies/owasp.md` and `policies/standards.md`. Output: `SR` lines i
    - Excessive agency: least-privilege tool permissions, explicit allow-lists, and human approval for spend, send, delete, publish, or permission changes.
    - Improper output handling: validate and sanitise model output before running code, queries, commands, or rendering HTML.
    - Sensitive data disclosure: prevent cross-tenant leakage, training-data leakage, and PII/secret exposure in prompts or logs.
-4. **Define security verification**: every `SR` must state how it will be tested (unit/integration abuse test, authz matrix test, or security scan).
+4. **Define security verification**: every `SR` must state how it will be tested (unit/integration abuse test, authz matrix test, or security scan). Use the test tables in `policies/owasp.md` for ideas; `design-test-plan` turns each `SR` into test cases.
 5. State security outcomes and constraints, not vendor or library choices, until `--gate` passes.

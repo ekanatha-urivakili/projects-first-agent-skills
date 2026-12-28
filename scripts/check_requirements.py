@@ -26,6 +26,10 @@ NEEDED = [
 ]
 CONFIRMED = [f"{n}.md" for n in NEEDED] + ["open-questions.md"]
 LINE = re.compile(r"^- \[((?:BR|CR|IR|LR|RR|SR|NF|US)-\d+)\] (.*)$")
+# Anything that looks like an item but breaks the format, so it is never just ignored.
+ITEM_LIKE = re.compile(
+    r"^\s*(?:[-*+]|\d+[.)])\s+\[(?:[A-Za-z]{2}[\s-]*\d|[A-Z]{2}-)[^\]]*\](?!\()"
+)
 SOURCE_RE = re.compile(r"\bsource:\s*[^,)\s]")
 
 
@@ -56,7 +60,7 @@ def structure(folder=FOLDER):
                     items[current]["ac"].append((f"{path.name}:{number}", criterion))
                 else:
                     errors.append(f"{path.name}:{number} {current} has an empty AC: line")
-            elif line.startswith("- ["):
+            elif line.startswith("- [") or ITEM_LIKE.match(line):
                 errors.append(f"{path.name}:{number} not a valid requirement line")
                 current = None
             elif current and line.startswith((" ", "\t")):

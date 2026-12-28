@@ -2,7 +2,7 @@
 
 <img src="docs/logo.png" alt="Projects First logo, a checklist with a check mark" width="96" height="96">
 
-Define what to build, what legal, security, and OWASP constraints apply, and who approved the requirements before your AI coding agent designs architecture or writes product code—then enforce guardrails, anti-hallucination grounding, code reuse, root-cause bug fixing, and always-run-tests discipline during engineering.
+Define what to build, what legal, security, and OWASP constraints apply, and who approved the requirements before your AI coding agent designs architecture or writes product code. Then plan how it fits the existing system—impact, HLD/LLD, ERD, deployment, tests, and phases—and enforce guardrails, anti-hallucination grounding, code reuse, root-cause bug fixing, and always-run-tests discipline during engineering.
 
 [![Requirements checks](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml/badge.svg)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/actions/workflows/requirements.yml)
 [![Latest release](https://img.shields.io/github/v/release/ekanatha-urivakili/projects-first-agent-skills)](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/latest)
@@ -14,7 +14,8 @@ Define what to build, what legal, security, and OWASP constraints apply, and who
 AI coding agents are fast at writing code, which makes it easy to ship the wrong product, violate an API policy or law, skip OWASP security controls, hallucinate facts, or bypass human approval. This repository gives you:
 
 - **A hard requirements gate** enforced by zero-dependency Python checks and GitHub Actions CI before architecture or product code is allowed.
-- **22 modular agent skills** covering discovery, compliance, ISO/standards, OWASP security, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
+- **A design gate** that checks every Must requirement is designed, delivered in a phase, and tested, and that every serious side effect has a test.
+- **31 modular agent skills** covering discovery, compliance, ISO/standards, OWASP security, impact analysis, architecture, deployment, test planning, Playwright e2e in Chromium, self-review, Human-in-the-Loop (HITL) guardrails, anti-hallucination grounding, code reuse, root-cause debugging, testing, and PR review.
 - **Cross-tool compatibility** from one canonical source (`.agents/skills/`) with automated sync to `.claude/skills/`, plus rules and prompts for Claude Code, Codex, Cursor, GitHub Copilot, and any `AGENTS.md`-compatible agent.
 
 ## Quick start
@@ -31,7 +32,11 @@ AI coding agents are fast at writing code, which makes it easy to ship the wrong
    python3 scripts/confirm_requirements.py
    python3 scripts/check_requirements.py --gate
    ```
-5. Once `--gate` passes, switch to engineering using `dev-code-reuse`, `dev-bugfix`, `dev-testing`, and `req-pr-review`.
+5. Once `--gate` passes, say **Use the `design-start` skill**. It writes the impact, architecture, deployment, test and phase plans in `design/`. Agree to the design, then check it:
+   ```sh
+   python3 scripts/check_design.py --gate
+   ```
+6. Build one phase at a time with `dev-code-reuse`, `dev-bugfix`, `dev-testing`, `dev-e2e-playwright`, and `req-pr-review`.
 
 > The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`. Any later edit to a confirmed file invalidates `requirements/confirmation.json` and requires re-confirmation.
 
@@ -42,11 +47,14 @@ Copy these paths into your repository root (merging with any existing instructio
 - `.cursor/rules/`, `.github/` (instructions, prompts, and workflow)
 - `policies/`, `domains/`, `requirements/`, `scripts/`
 
-Then verify everything locally:
+Requirements still come first. Once their gate passes, `design-impact` maps your existing code and what each requirement affects.
+
+Verify everything locally:
 ```sh
 python3 scripts/sync_skills.py --check
 python3 -m unittest discover -s scripts/tests -v
 python3 scripts/check_requirements.py
+python3 scripts/check_design.py
 ```
 
 ## Use it with your AI coding tool
@@ -59,7 +67,7 @@ python3 scripts/check_requirements.py
 | **GitHub Copilot** | [Copilot instructions](.github/copilot-instructions.md), [`.agents/skills/`](.agents/skills/), and [reusable prompts](.github/prompts/) | Ask for `req-start` |
 | **Other `AGENTS.md` tools** | [AGENTS.md](AGENTS.md) and [`.agents/skills/`](.agents/skills/) | Ask for `req-start` |
 
-## Skills catalog (22 skills)
+## Skills catalog (31 skills)
 
 All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirrored to [`.claude/skills/`](.claude/skills/) via `python3 scripts/sync_skills.py`.
 
@@ -68,6 +76,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | --- | --- |
 | [`agent-grounding`](.agents/skills/agent-grounding/SKILL.md) | No hallucinations, no speculation, no unverified assumptions; cite `file:line` or URL + date, or mark `UNVERIFIED` |
 | [`agent-guardrails`](.agents/skills/agent-guardrails/SKILL.md) | Human-in-the-Loop (HITL) approval checkpoints, blast-radius limits, prompt-injection defense, and anti-bypass rules |
+| [`agent-self-review`](.agents/skills/agent-self-review/SKILL.md) | Review the whole change before calling it finished; fix every Major, High and Medium issue, then review again until clean |
 | [`req-clarify`](.agents/skills/req-clarify/SKILL.md) | Ask structured questions (max 3 at a time with options and recommendations) instead of guessing |
 
 ### Requirements, compliance, ISO & OWASP security (pre-gate)
@@ -89,30 +98,43 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`req-review`](.agents/skills/req-review/SKILL.md) | `07-readiness-review.md` — traceability, conflict, and `UNVERIFIED` audit (`GATE: PASS` or `FAIL`) |
 | [`req-confirm`](.agents/skills/req-confirm/SKILL.md) | Plain-language readback before a human runs `scripts/confirm_requirements.py` |
 
-### Engineering & review (post-gate)
+### Technical design (after the requirements gate)
+| Skill | Output / focus |
+| --- | --- |
+| [`design-start`](.agents/skills/design-start/SKILL.md) | Entry point: picks the next design step, sets the line format, holds the design gate |
+| [`design-impact`](.agents/skills/design-impact/SKILL.md) | `01-impact.md` (`IM`) — how each requirement fits the existing system, what it affects, side effects, what must stay the same |
+| [`design-architecture`](.agents/skills/design-architecture/SKILL.md) | `02-architecture.md` (`DC`) and `03-data-model.md` — HLD, LLD, sequence diagrams, ERD, migration, decisions |
+| [`design-deployment`](.agents/skills/design-deployment/SKILL.md) | `04-deployment.md` — environments, environment variables, secrets, pipeline, rollout, rollback, monitoring |
+| [`design-test-plan`](.agents/skills/design-test-plan/SKILL.md) | `05-test-plan.md` (`TC`) — unit, integration, e2e, regression, performance, security (OWASP), ISO and compliance cases |
+| [`design-delivery-plan`](.agents/skills/design-delivery-plan/SKILL.md) | `06-delivery-plan.md` (`PH`) — implementation details, exit criteria and rollback for each phase |
+| [`design-review`](.agents/skills/design-review/SKILL.md) | `07-design-review.md` — review against the confirmed requirements (`DESIGN: PASS` or `FAIL`) |
+
+### Engineering & review (after both gates)
 | Skill | What it enforces |
 | --- | --- |
 | [`dev-code-reuse`](.agents/skills/dev-code-reuse/SKILL.md) | Search existing modules first, single source of truth, cohesive design, requirement traceability |
 | [`dev-bugfix`](.agents/skills/dev-bugfix/SKILL.md) | Reproduce with a failing test first, isolate root cause, fix sibling call sites, close spec gaps |
-| [`dev-testing`](.agents/skills/dev-testing/SKILL.md) | Map every `AC:`, `RR`, and `SR` to automated tests; always run tests after edits and report exact output |
-| [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review for secrets, OWASP flaws, harmful actions, terms/law, tests, and reuse |
+| [`dev-testing`](.agents/skills/dev-testing/SKILL.md) | Map every `AC:`, `RR`, and `SR` to automated tests; use the right kind of test; always run tests after edits and report exact output |
+| [`dev-e2e-playwright`](.agents/skills/dev-e2e-playwright/SKILL.md) | Chromium journeys tagged with `TC` and `US` ids, local screenshots and GIFs (gitignored), refusals, accessibility scans, safe sign-in state |
+| [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review for secrets, OWASP flaws, harmful actions, terms/law, design and impact, tests, and reuse |
 
 ## Policy references, domain packs & guides
 
 | Area | What it covers |
 | --- | --- |
-| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md) |
+| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), and [OWASP security](policies/owasp.md), with test ideas for each OWASP item and evidence ideas for each standard |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides](docs/) | The Requirements First guide and Product Rules Handbook (PDF) |
-| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
+| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection
 
 The [requirements workflow](.github/workflows/requirements.yml) runs on pull requests and pushes to `main`:
 1. Validates skill frontmatter and `.agents/skills/` ↔ `.claude/skills/` synchronization (`scripts/sync_skills.py --check`).
 2. Runs the script unit test suite (`python3 -m unittest discover -s scripts/tests -v`).
-3. Checks requirement formatting and traceability (`scripts/check_requirements.py`).
-4. On pull requests touching product paths outside the kit, enforces the full human-confirmed gate (`scripts/check_requirements.py --gate`).
+3. Checks requirement formatting and traceability (`scripts/check_requirements.py`), and design files if there are any (`scripts/check_design.py`).
+4. On pull requests touching `design/` or product paths outside the kit, enforces the full human-confirmed gate (`scripts/check_requirements.py --gate`).
+5. On pull requests touching product paths in a project that has a `design/` folder, or deletes it, also enforces the design gate (`scripts/check_design.py --gate`).
 
 In repositories created from this template, enable branch protection on `main` and make the **`check`** status check required before merging.
 
@@ -128,6 +150,7 @@ Contributions are welcome! Whether you are adding a new skill, a domain pack, a 
    python3 scripts/sync_skills.py --check
    python3 -m unittest discover -s scripts/tests -v
    python3 scripts/check_requirements.py
+   python3 scripts/check_design.py
    git diff --check
    ```
 

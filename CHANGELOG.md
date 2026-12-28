@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Added a design phase between confirmed requirements and code, with 9 new skills (22 → 31):
+  - `design-start`, `design-impact`, `design-architecture`, `design-deployment`, `design-test-plan`, `design-delivery-plan` and `design-review`, with templates for impact, HLD, LLD, sequence diagrams, ERD, environment variables, test cases and phases
+  - `dev-e2e-playwright` for browser end-to-end tests in Chromium, with a configuration, a screenshot fixture and a runnable example
+  - `agent-self-review`, always on: review the whole change, fix every Major, High and Medium issue, and review again until clean
+- Reviews now share one severity scale: Major, High, Medium and Low. `GATE: PASS` and `DESIGN: PASS` need no open finding above Low.
+- Added `scripts/make_gifs.py`, which turns Playwright videos into GIFs. Screenshots and GIFs stay in `e2e-evidence/`, which is ignored by Git.
+- Added `scripts/check_design.py` with unit tests. Its `--gate` checks that every Must is designed, delivered and tested, that serious side effects have tests, that secrets have no default value, and that the review matches the current requirements.
+- Fixed `scripts/check_requirements.py` silently ignoring a requirement written with `*`, a number or an indent. It now reports the line.
+- CI runs the design check. Pull requests that change `design/` need the requirements gate. Product changes also need the design gate when a `design/` folder exists or is being deleted.
+- Updated `policies/owasp.md` to the OWASP Top 10:2025, added the item lists for Web, API, LLM and Agentic with test ideas, and added the Web Security Testing Guide.
+- Added test and evidence ideas for each standard to `policies/standards.md`.
+- Extended `dev-testing`, `dev-bugfix`, `dev-code-reuse`, `req-pr-review` and the requirement skills to use the design files.
+
 ## [1.1.0](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/tag/v1.1.0) — 2026-12-28
 
 - Added 6 new skills (16 → 22), synced across `.agents/skills/` and `.claude/skills/`:
