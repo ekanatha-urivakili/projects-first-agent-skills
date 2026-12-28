@@ -19,5 +19,5 @@ Use this skill when implementing features or refactoring (for product code, only
    - Extract a shared helper when logic is genuinely shared or represents a domain rule; do not invent speculative frameworks or unused extension points.
    - Follow the repository's existing conventions, types, and error-handling patterns.
 5. **Traceability and cleanliness**:
-   - Every piece of product code should trace to a confirmed requirement ID.
+   - Every piece of product code should trace to a confirmed requirement ID, and to a `DC` and phase in `design/` when they exist. If the code has to differ from the design, update the design in the same change.
    - Remove dead code, unused imports, and temporary debug statements, then run the full test suite (`dev-testing`).

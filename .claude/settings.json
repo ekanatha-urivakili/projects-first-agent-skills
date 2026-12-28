@@ -5,6 +5,7 @@
       "Read(./.env.*)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)",
+      "Read(./playwright/.auth/**)",
       "Edit(/requirements/confirmation.json)",
       "Bash(python3 scripts/confirm_requirements.py:*)",
       "Bash(python scripts/confirm_requirements.py:*)",

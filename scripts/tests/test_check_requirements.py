@@ -95,6 +95,19 @@ class CheckRequirementsTests(unittest.TestCase):
             self.assertIn("US-1 has an empty AC: line", joined)
             self.assertIn("US-1 has no acceptance criteria", joined)
 
+    def test_badly_written_requirements_are_not_silently_ignored(self):
+        first = "- [BR-1] Must: Known (source: owner)\n"
+        for line in (
+            "* [BR-2] Must: Lost (source: owner)",
+            "1. [BR-2] Must: Lost (source: owner)",
+            "  - [BR-2] Must: Lost (source: owner)",
+        ):
+            with self.subTest(line=line), tempfile.TemporaryDirectory() as tmp:
+                folder = pathlib.Path(tmp)
+                (folder / "03-brd.md").write_text(first + line + "\n", encoding="utf-8")
+                _, errors = cr.structure(folder)
+                self.assertEqual(errors, ["03-brd.md:2 not a valid requirement line"])
+
     def test_rejects_unverified_must_and_blocking_questions_and_bad_verdict(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)

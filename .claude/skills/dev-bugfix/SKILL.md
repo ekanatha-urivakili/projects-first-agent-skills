@@ -16,6 +16,7 @@ Use this skill whenever fixing a bug, regression, security flaw, or specificatio
    - Search the codebase for sibling call sites, duplicated logic, or similar inputs that share the same flaw, and fix the whole class of bug (or extract a shared helper via `dev-code-reuse`).
 4. **Close requirement and security gaps**:
    - If the bug exposed a missing requirement, limit, or OWASP control, record it in `requirements/` (remembering that changes to confirmed requirements need re-review and human re-confirmation).
+   - If the fix changes an interface, stored data, configuration or permissions, update `design/` with `design-impact` first. Add the regression test to `design/05-test-plan.md` when that file exists.
    - Verify the fix introduces no new security, privacy, compliance, or breaking-change regressions.
 5. **Verify end-to-end**:
    - Confirm the new regression test fails before the fix and passes after it.

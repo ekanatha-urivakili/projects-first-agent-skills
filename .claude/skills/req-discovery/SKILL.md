@@ -12,4 +12,5 @@ description: Interview the user and define the product's problem, users, scope, 
    - In scope for release 1, and explicit non-goals.
    - Success measures with a number and a date. Include one measure of harm avoided.
    - Assumptions and how each will be tested.
+   - If a system already exists: what it does today, who relies on it, and what must not change. State facts only, with `path:line` or a person as the source. How to change it waits for `design-impact`.
 4. Never fill a gap with a guess. Record it as an open question.
