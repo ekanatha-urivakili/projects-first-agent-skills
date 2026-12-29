@@ -16,6 +16,7 @@ Use the [issue templates](https://github.com/ekanatha-urivakili/projects-first-a
    python3 -m unittest discover -s scripts/tests -v
    python3 scripts/check_requirements.py
    python3 scripts/check_design.py
+   python3 scripts/check_delivery.py
    git diff --check
    ```
 

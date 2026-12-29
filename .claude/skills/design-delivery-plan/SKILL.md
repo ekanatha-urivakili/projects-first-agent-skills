@@ -17,4 +17,4 @@ Output: `design/06-delivery-plan.md` with PH ids. Start from [template.md](templ
 4. Every Must except BR, every DC and every TC belongs to a phase.
 5. Regression tests run at the exit of every phase, not only the last.
 6. Give a size or a dependency, not a date, unless a person gave you the date.
-7. At the end of a phase, run `agent-self-review`, record the real results and update later phases. Show them to a person before the next phase starts.
+7. At the end of a phase, run `python3 scripts/check_evidence.py --phase <PH> --report <file>` (`dev-testing`) and `agent-self-review`, record the real results and update later phases. Show them to a person before the next phase starts.

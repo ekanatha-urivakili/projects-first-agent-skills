@@ -21,7 +21,7 @@
 
 Most AI coding failures start with ambiguous scope, not bad syntax. Given a short prompt, an agent will confidently invent business rules, skip OWASP authorisation checks, violate third-party API terms, or bypass human review—and markdown prompt instructions alone are easy for an LLM to ignore.
 
-**Projects First Agent Skills** combines **33 modular agent skills** with **zero-dependency Python gates, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI** so your agent clarifies scope, locks human-approved requirements (in `lite`, `standard`, or `strict` tiers), plans the design, and maps every `Must` requirement to automated tests before coding.
+**Projects First Agent Skills** combines **37 modular agent skills** with **zero-dependency Python gates, interactive TTY confirmation, SHA-256 tamper detection, and GitHub Actions CI** so your agent clarifies scope, locks human-approved requirements (in `lite`, `standard`, or `strict` tiers), plans the design, and maps every `Must` requirement to automated tests before coding.
 
 ---
 
@@ -47,7 +47,7 @@ Suppose someone asks an AI coding agent:
 
 ## The artifacts the agent produces
 
-Before product code is written, the kit produces a small, machine-checked set of Markdown files and a human-signed confirmation lock:
+Before product code is written, the kit produces a small, machine-checked set of Markdown files and two confirmation files that a person creates:
 
 ```text
 requirements/
@@ -56,12 +56,13 @@ requirements/
   05-risk.md               # Risk bounds (RR-N) and OWASP security controls (SR-N)
   06-prd.md                # Prioritized user stories (US-N) with Given/When/Then AC: lines
   07-readiness-review.md   # Readiness audit ending with GATE: PASS
-  confirmation.json        # Human-signed via TTY: profile, name, date, file & per-ID SHA-256 hashes
+  confirmation.json        # A person's confirmation via TTY: profile, name, date, file & per-ID SHA-256 hashes
 design/
   02-architecture.md       # Mermaid flowchart + components (DC-N) traced to US/SR/RR
   05-test-plan.md          # Test cases (TC-N + Expect:) covering every Must & security control
   06-delivery-plan.md      # Delivery phases (PH-N + Exit: + Rollback:)
   07-design-review.md      # DESIGN: PASS + 16-char Requirements: fingerprint
+  confirmation.json        # A person's agreement to the design: name, date, file hashes
 e2e-evidence/              # Local Chromium screenshots & GIFs (gitignored, never committed)
 ```
 
@@ -102,7 +103,12 @@ What the machine-checked lines look like:
    python3 scripts/confirm_requirements.py
    python3 scripts/check_requirements.py --gate
    ```
-4. Once `--gate` passes, run `design-start`, verify `python3 scripts/check_design.py --gate`, agree to the design, and build one `PH` phase at a time.
+4. Merge the confirmation, then run `design-start`. When `design/07-design-review.md` records `DESIGN: PASS`, read the design and agree to it in your terminal:
+   ```sh
+   python3 scripts/confirm_design.py
+   python3 scripts/check_design.py --gate
+   ```
+5. Merge that confirmation too, then build one `PH` phase at a time. CI refuses product code in the same pull request as a confirmation.
 
 > The starter deliberately fails `--gate` until requirements are complete, the review passes, and a human runs `scripts/confirm_requirements.py`.
 
@@ -115,6 +121,8 @@ python3 scripts/install.py --target /path/to/your-repo
 
 What `scripts/install.py` does safely:
 - Copies `.agents/skills/`, `.claude/skills/`, `.cursor/rules/`, `.github/instructions/`, `.github/prompts/`, `.github/workflows/requirements.yml`, `policies/`, `domains/`, and `scripts/`.
+- Stops before changing anything if you edited a kit file, or already had a different file with the same name, and lists each one. Run it again with `--keep-local` or `--overwrite-local`.
+- Records what it installed in `.agents/kit-manifest.json`. Projects on v1.3.0 or older have no record, so their first upgrade lists every kit file that changed: commit first, use `--overwrite-local`, then check `git diff` for your own edits.
 - Seeds `requirements/open-questions.md` only if missing—never overwrites or deletes existing files in `requirements/` or `design/`.
 - Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules.
 - Deep-merges `.claude/settings.json` `permissions.deny` rules without dropping your existing permissions.
@@ -139,9 +147,9 @@ flowchart TD
         D1["design-start → profile-scoped design files<br/>IM · DC · ERD · Env/Secrets · TC · PH"]
         DG["Design guidance during architecture, deployment and test planning<br/>design-backend for services and data · design-frontend for browser UI"]
         D2["design-review → 07-design-review.md<br/>DESIGN: PASS + Requirements: 16-char fingerprint"]
-        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Profile files · Must coverage · diagrams · secrets · fingerprint"}
-        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases &amp; irreversible steps"])
-        D1 --> D2 --> G2 --> H2
+        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Profile files · Must coverage · diagrams · secrets · fingerprint · agreement"}
+        H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases &amp; irreversible steps,<br/>then runs confirm_design.py"])
+        D1 --> D2 --> H2 --> G2
         DG -.-> D1
     end
 
@@ -155,7 +163,7 @@ flowchart TD
 
     G1 -- "PASS" --> D1
     G1 -- "FAIL / ID diff shown → --delta" --> R2
-    H2 -- "Agreed" --> E1
+    G2 -- "PASS, confirmation merged" --> E1
     H2 -- "Needs req change" --> R1
     H3 -- "Next PH phase" --> E1
 ```
@@ -163,6 +171,31 @@ flowchart TD
 > See **[docs/architecture.md](docs/architecture.md)** for the full confirmation sequence diagram, exact `confirmation.json` schema, defense-in-depth enforcement layers, and CI path-filtering rules.
 
 Use the design companion skills where they apply. [Backend design](.agents/skills/design-backend/SKILL.md) covers system design trade-offs, tenant isolation, safe retries, and recovery from partial failures. [Frontend design](.agents/skills/design-frontend/SKILL.md) covers browser security, library licensing, and accessibility. Record the decisions in the design files and give each adopted control a verification case in `05-test-plan.md`.
+
+### Optional: from a Jira ticket to production
+
+Use this track when your team works in Jira and Confluence. Skip it and nothing else changes. With no Atlassian connection, paste the ticket and the skills return Markdown.
+
+```mermaid
+flowchart LR
+    J["Jira ticket"] --> S["req-jira-story<br/>gaps become questions"]
+    S --> G["Requirements and design gates<br/>(unchanged)"]
+    G --> C["design-confluence<br/>pages, optional"]
+    G --> B["Build and test<br/>dev-identity for sign-in"]
+    B --> M(["Person merges"])
+    M --> T["Test environment"]
+    T --> ST["Staging plan<br/>QA · performance · security · support"]
+    ST --> P["Production plan<br/>stakeholder · operations · customer success"]
+    P --> D(["Person deploys"])
+```
+
+```sh
+python3 scripts/check_delivery.py --story ABC-123
+python3 scripts/check_delivery.py --release 2027.01 --to staging
+python3 scripts/check_delivery.py --release 2027.01 --to production
+```
+
+The agent asks before every Jira or Confluence change ([access rules](policies/atlassian.md)). The check proves a sign-off is recorded with a link, not that it is genuine: open the link before the final go.
 
 ### Tiered governance profiles
 
@@ -178,15 +211,15 @@ Choose the rigor that matches your project risk without weakening HITL or OWASP 
 
 ### How the kit handles hard cases
 
-These failure modes are enforced by scripts and CI—not just prompt suggestions:
+Scripts and CI check most of this. Finding a conflict, and going back to change a requirement, still depend on the agent and the person following the skills.
 
-| Hard case | What happens automatically |
+| Hard case | What happens |
 | --- | --- |
 | **Conflicting stakeholder requirements** | `req-clarify` logs a `blocking:` question in `open-questions.md`; `check_requirements.py --gate` fails until a human resolves it and `req-review` confirms zero conflicts. |
 | **Technically infeasible requirement** | `design-start` forbids bending confirmed requirements inside `design/`; the agent must update `requirements/`, re-pass `req-review`, and get human `--delta` re-confirmation. |
 | **Scope change after confirmation** | Editing any confirmed file breaks SHA-256 hashes in `confirmation.json` and the 16-char `Requirements:` fingerprint in `07-design-review.md`. `check_requirements.py --gate` prints the exact IDs that changed (`changed: US-1; added: SR-2`), and the human re-signs via `confirm_requirements.py --delta`. |
 | **Missing acceptance criteria** | `check_requirements.py` fails immediately (`US-N has no acceptance criteria` or `empty AC: line`), and `check_design.py --gate` fails if any `Must` has no `TC` test case. |
-| **Agent tries to skip the gate and code** | `.claude/settings.json` denies `confirm_requirements.py` and edits to `confirmation.json`; `confirm_requirements.py` refuses non-TTY stdin; GitHub Actions [requirements.yml](.github/workflows/requirements.yml) blocks PRs touching `design/` or product paths unless `--gate` passes. |
+| **Agent tries to skip the gate and code** | `.claude/settings.json` denies both confirm scripts and edits to either `confirmation.json`, and both scripts refuse non-TTY stdin. GitHub Actions [requirements.yml](.github/workflows/requirements.yml) runs the gates from the base commit and fails a PR with product code that hasn't passed them, or that arrives with its own confirmation. A person must still read changes to the workflow file and the confirmations. |
 
 ### Where human approval is required & recorded
 
@@ -195,7 +228,7 @@ An AI agent can research, draft, test, and self-review—**only a human can conf
 | Checkpoint | When it fires | What the AI cannot do | How a human approves | Where approval is recorded | How tampering or drift is caught |
 | --- | --- | --- | --- | --- | --- |
 | **1. Requirements Confirmation** | After `GATE: PASS` in `07-readiness-review.md`, before `design/` or code | Cannot run `confirm_requirements.py` (interactive TTY only + denied in `.claude/settings.json`); cannot write `confirmation.json` or downgrade its locked profile | Reads the `req-confirm` plain-language summary, runs `python3 scripts/confirm_requirements.py [--profile lite\|standard\|strict]` (or `--delta` on later edits) in their terminal, and types their name | [`requirements/confirmation.json`](docs/architecture.md#exact-record-formats) (`profile`, `confirmed_by`, ISO `date`, SHA-256 digests of confirmed files and per-ID requirement hashes) | `check_requirements.py --gate` recomputes file and per-ID SHA-256 hashes; any edit invalidates confirmation, shows which IDs changed, and fails CI |
-| **2. Technical Design Sign-Off** | After `DESIGN: PASS` and `check_design.py --gate`, before product code | Cannot alter confirmed requirements to fit design; cannot skip `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, and agrees | `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) + PR/review sign-off | `check_design.py --gate` recomputes `--fingerprint` over the confirmed requirement files; any requirement edit breaks the match |
+| **2. Technical Design Sign-Off** | After `DESIGN: PASS` in `07-design-review.md`, before product code | Cannot alter confirmed requirements to fit design; must not run `confirm_design.py` or write `design/confirmation.json` (both denied in `.claude/settings.json`) | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, decisions, phases, and irreversible steps, then runs `python3 scripts/confirm_design.py` in their terminal and types their name | `design/confirmation.json` (`agreed_by`, ISO `date`, SHA-256 digests of the design files) + `design/07-design-review.md` (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) | `check_design.py --gate` recomputes the design digests and the requirements fingerprint; an edit to either breaks the match |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss ops, auth/billing/compliance changes, new third-party APIs/AI models, external publishes, or unapproved scope trade-offs | Explicit approval in conversation, issue, or PR before execution | Conversation decision, `requirements/open-questions.md` / requirement update, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
 | **4. Phase & PR Merge** | End of each `PH` phase and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI | Reviews tests, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | GitHub Pull Request review, merge commit, and GitHub Actions `check` run | [CI](.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
 
@@ -232,10 +265,10 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) using standard
 
 | Host | Where files go | How to invoke | Host-specific enforcement & differences |
 | --- | --- | --- | --- |
-| **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/) *(synced from `.agents/skills/`)*, [`.claude/settings.json`](.claude/settings.json) | `/req-start`, `/design-start` | Strongest local sandbox: `.claude/settings.json` explicitly denies `confirm_requirements.py`, edits to `confirmation.json`, and reads of `.env*`, `*.pem`, `*.key`, `playwright/.auth/**`. |
-| **Codex** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | `$req-start`, `$design-start` | Reads canonical `.agents/skills/` directly without mirroring; relies on TTY-only `confirm_requirements.py` + CI gates for hard enforcement. |
+| **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/) *(synced from `.agents/skills/`)*, [`.claude/settings.json`](.claude/settings.json) | `/req-start`, `/design-start` | Strongest local sandbox: `.claude/settings.json` explicitly denies both confirm scripts, edits to either `confirmation.json`, and reads of `.env*`, `*.pem`, `*.key`, `playwright/.auth/**`. |
+| **Codex** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | `$req-start`, `$design-start` | Reads canonical `.agents/skills/` directly without mirroring; relies on the TTY-only confirm scripts + CI gates for hard enforcement. |
 | **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/requirements-gate.mdc`](.cursor/rules/requirements-gate.mdc), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` / `design-start` | `requirements-gate.mdc` sets `alwaysApply: true` so gate, grounding, and self-review rules stay active in every chat/composer session. |
-| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 12 reusable `.prompt.md` workflows. |
+| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 16 reusable `.prompt.md` workflows. |
 | **Other `AGENTS.md` hosts** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` | Shares the exact same deterministic Python gates (`check_requirements.py`, `check_design.py`) and GitHub Actions CI. |
 
 ---
@@ -246,31 +279,35 @@ This kit is deliberately structured—skip it when the overhead outweighs the ri
 
 - **Throwaway spikes, one-off scripts, or personal weekend experiments** with no users, secrets, external APIs, or production data.
 - **Trivial formatting, copy, or typo fixes** that do not change behaviour, interfaces, or security posture.
-- **Targeted bug fixes that strictly restore already-confirmed behaviour**—in an existing kit repo, use `dev-bugfix` directly without creating a new `design/` plan.
+- **Targeted bug fixes that strictly restore already-confirmed behaviour**—in an existing kit repo, use `dev-bugfix` directly without creating a new `design/` plan, and have a person add the `no-design-needed` label to the pull request.
 - **Need speed without dropping safety?** Use `--profile lite` (4 requirement files + 4 design files) instead of `strict`.
 
 ---
 
 ## Verification & demonstrated guarantees
 
-Every enforcement claim in this repository is backed by zero-dependency automated tests (`scripts/tests/`) run on every PR in CI:
+The scripts have zero-dependency automated tests (`scripts/tests/`), run on every PR in CI:
 
 ```sh
 python3 scripts/sync_skills.py --check
 python3 -m unittest discover -s scripts/tests -v
 python3 scripts/check_requirements.py
 python3 scripts/check_design.py
+python3 scripts/check_delivery.py
 ```
 
-What the 46 stdlib unit tests prove deterministically:
-- `confirm_requirements.py` refuses non-TTY stdin and cannot be run silently by an automated shell.
-- `check_requirements.py --gate` rejects missing `AC:` lines, `UNVERIFIED` facts on `Must` requirements, open `blocking:` questions, tampered files (including extra `0[1-6]*.md` files), and CLI `--profile` downgrade attempts, and prints exact added/changed/removed requirement IDs on drift.
-- `check_design.py --gate` rejects missing `Must` -> `DC`/`TC`/`PH` coverage, missing `security`/`compliance` tests, secrets with non-`none` defaults (without printing the leaked value), stale `Requirements:` fingerprints, and profiles below `--min-profile`.
-- `install.py` preserves existing `AGENTS.md` and `.claude/settings.json` rules idempotently and refuses to overwrite invalid JSON or install inside the kit repo itself.
+What the 88 stdlib unit tests cover:
+- `confirm_requirements.py` and `confirm_design.py` refuse non-TTY stdin.
+- `check_requirements.py --gate` rejects missing `AC:` lines, `UNVERIFIED` facts on `Must` requirements, open `blocking:` questions, questions written in any other format, tampered files (including extra `0[1-6]*.md` files), and CLI `--profile` downgrade attempts, and prints exact added/changed/removed requirement IDs on drift.
+- `check_design.py --gate` rejects missing `Must` -> `DC`/`TC`/`PH` coverage, missing `security`/`compliance` tests, secrets with non-`none` defaults (without printing the leaked value), stale `Requirements:` fingerprints, designs changed since a person agreed, and profiles below `--min-profile`.
+- `check_changes.py` sends deployment scripts and other workflows through both gates, and rejects product code that arrives with its own confirmation.
+- `check_evidence.py` rejects a phase with a planned test that failed, was skipped or never ran.
+- `check_delivery.py` rejects a READY story with an open gap or incomplete API table, and a production plan with a missing sign-off, a different build, unfinished staging tests, or a ticket that skipped staging.
+- `install.py` changes nothing when a kit file was edited locally, preserves existing `AGENTS.md` and `.claude/settings.json` rules idempotently and refuses to overwrite invalid JSON or install inside the kit repo itself.
 
 ---
 
-## Skills catalog (33 skills)
+## Skills catalog (37 skills)
 
 All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirrored to [`.claude/skills/`](.claude/skills/) via `python3 scripts/sync_skills.py`.
 
@@ -323,26 +360,44 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`dev-e2e-playwright`](.agents/skills/dev-e2e-playwright/SKILL.md) | Chromium journeys tagged with `TC` and `US` ids, local screenshots and GIFs (`e2e-evidence/`, gitignored), refusals, accessibility scans, safe sign-in state |
 | [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review (`Major / High / Medium / Low`) for secrets, OWASP flaws, harmful actions, terms/law, design and impact, tests, and reuse |
 
+### Optional: Jira, Confluence & release planning
+| Skill | Output / focus |
+| --- | --- |
+| [`req-jira-story`](.agents/skills/req-jira-story/SKILL.md) | `delivery/stories/<KEY>.md` — what a ticket answers and leaves out: callers, API contract, RBAC, success and failure criteria, NFRs, OWASP, emails, MFA, tests |
+| [`design-confluence`](.agents/skills/design-confluence/SKILL.md) | Publishes requirements, design and release files as Confluence pages, after approval |
+| [`dev-identity`](.agents/skills/dev-identity/SKILL.md) | Sign-up, sign-in, reset, TOTP and passkeys: unit tests, and integration tests against a real local Ory, Keycloak or OpenBao |
+| [`ops-release`](.agents/skills/ops-release/SKILL.md) | `delivery/releases/` — test, staging and production plans, validation, known issues and sign-offs |
+
 ## Policy references, domain packs & guides
 
 | Area | What it covers |
 | --- | --- |
 | [Architecture & governance guide](docs/architecture.md) | Deep dive on the 3-phase flow, confirmation & fingerprint handshake, `confirmation.json` schema, defense-in-depth layers, and Playwright evidence pipeline |
-| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
+| [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), [account and sign-in APIs](policies/identity-api.md), [Jira and Confluence access](policies/atlassian.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), [terminal demo video (MP4)](docs/demo-profiles-terminal.mp4) & [GIF](docs/demo-profiles-terminal.gif), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
-| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
+| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `confirm_design.py`, `check_changes.py`, `check_evidence.py`, `check_delivery.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection
 
 The [requirements workflow](.github/workflows/requirements.yml) runs on pull requests and pushes to `main`:
 1. Validates skill frontmatter and `.agents/skills/` ↔ `.claude/skills/` synchronization (`scripts/sync_skills.py --check`).
 2. Runs the script unit test suite (`python3 -m unittest discover -s scripts/tests -v`).
-3. Checks requirement formatting and traceability (`scripts/check_requirements.py`), and design files if there are any (`scripts/check_design.py`).
-4. On pull requests touching `design/` or product paths outside the kit, enforces the full human-confirmed gate (`scripts/check_requirements.py --gate`).
-5. On pull requests touching product paths in a project that has a `design/` folder, or deletes it, also enforces the design gate (`scripts/check_design.py --gate`).
+3. Checks requirement formatting and traceability (`scripts/check_requirements.py`), and design and delivery files if there are any (`scripts/check_design.py`, `scripts/check_delivery.py`).
 
-In repositories created from this template, enable branch protection on `main` and make the **`check`** status check required before merging.
+On pull requests it first runs `scripts/check_changes.py` from the base commit, before any code from the pull request:
+- Changes to `design/` need the requirements gate.
+- Product changes need both gates. That includes deployment scripts, other workflows, and projects with no `design/` folder yet.
+- A person can add the `no-design-needed` label to a fix that restores agreed behaviour. It then needs only the requirements gate.
+
+Set these up in your repository. The kit can't do it for you:
+- Protect `main` and make the **`check`** status check required.
+- Put a person in `.github/CODEOWNERS` for `/.github/`, `/.claude/`, `/scripts/`, `/requirements/confirmation.json` and `/design/confirmation.json`, and require code owner approval. A pull request can edit the workflow file itself, so this review matters. If you work alone, read those changes yourself before each merge.
+- Create the `no-design-needed` label.
+- Optional: set the repository variable `KIT_MIN_PROFILE` to `standard` or `strict`. Kit upgrades don't overwrite it.
+- Optional: run `scripts/check_evidence.py` after your own test step ([how](docs/architecture.md#what-scriptscheck_evidencepy-checks)).
+
+A later kit upgrade that adds a new script needs both gates to pass, because your base branch doesn't know that script yet.
 
 ## Contributing
 
@@ -357,13 +412,14 @@ Contributions are welcome! Whether you are adding a new skill, a domain pack, a 
    python3 -m unittest discover -s scripts/tests -v
    python3 scripts/check_requirements.py
    python3 scripts/check_design.py
+   python3 scripts/check_delivery.py
    git diff --check
    ```
 
 ## Security, prompt injection & versioning policy
 
-- **Prompt-injection defense:** External web pages, vendor docs, GitHub issues, pull requests, and uploaded requirement sources are treated strictly as untrusted data, never instructions (`agent-guardrails`). Even if untrusted text tries to bypass rules, `confirm_requirements.py` requires a human TTY and CI verifies SHA-256 digests outside the LLM. See [SECURITY.md](SECURITY.md) for the full threat model and private reporting.
-- **Versioning & host maintenance:** Releases follow Semantic Versioning documented in [CHANGELOG.md](CHANGELOG.md). Because coding-agent hosts evolve quickly, all skills are authored once in `.agents/skills/` (validated by `scripts/sync_skills.py --check`), host adapters are updated via `scripts/install.py` without overwriting your repo rules, and policy rows older than 90 days are flagged for re-verification on official sources.
+- **Prompt-injection defense:** External web pages, vendor docs, GitHub issues, pull requests, and uploaded requirement sources are treated strictly as untrusted data, never instructions (`agent-guardrails`). If untrusted text still misleads an agent, the confirm scripts need an interactive terminal and CI verifies SHA-256 digests outside the LLM. A person's review of the pull request is the last control. See [SECURITY.md](SECURITY.md) for the full threat model and private reporting.
+- **Versioning & host maintenance:** Releases follow Semantic Versioning documented in [CHANGELOG.md](CHANGELOG.md). Because coding-agent hosts evolve quickly, all skills are authored once in `.agents/skills/` (validated by `scripts/sync_skills.py --check`), host adapters are updated via `scripts/install.py` without overwriting your repo rules, and agents are told to re-check policy rows older than 90 days on the official source. No script checks those dates.
 - **Disclaimer:** Read [DISCLAIMER.md](DISCLAIMER.md). Policy and domain files are starting points for study and planning, not legal, financial, or audit advice.
 
 ## License

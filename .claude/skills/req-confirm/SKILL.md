@@ -17,4 +17,4 @@ description: Read the finished requirements back to a person in plain words and 
    - Re-confirming after an edit: `python3 scripts/confirm_requirements.py --delta` (shows only the changed files and added/changed/removed requirement IDs)
 5. Never run it for them, type a name for them, or write `confirmation.json`. "Looks good" in chat is not the confirmation.
 6. Check with `python3 scripts/check_requirements.py --gate`. Any later edit to a confirmed file invalidates the hash, reports which requirement IDs changed, and needs a new confirmation (`--delta` or full).
-   When it passes, go on with `design-start`. If `design/` already exists, use `design-review` to see what the change affects.
+   When it passes, merge the confirmation before any product code (CI refuses both in one pull request) and go on with `design-start`. If `design/` already exists, use `design-review` to see what the change affects.

@@ -3,14 +3,19 @@
 
 Usage:
   python3 scripts/install.py --target /path/to/repo [--dry-run]
+                             [--keep-local | --overwrite-local]
 
 Safety guarantees:
   - Never overwrites existing AGENTS.md, CLAUDE.md, or .github/copilot-instructions.md;
     merges using idempotent sentinel markers instead.
   - Deep-merges .claude/settings.json permissions.deny without dropping existing rules.
   - Never modifies or deletes existing user files in requirements/ or design/.
+  - Stops before writing anything if a kit file was edited in the target, or a file with
+    the same name was there first. --keep-local leaves those files as they are;
+    --overwrite-local replaces them. .agents/kit-manifest.json records what was installed.
   - Supports --dry-run to preview every change before touching disk.
 """
+import hashlib
 import json
 import pathlib
 import re
@@ -42,6 +47,24 @@ MERGE_MD_FILES = (
 )
 WORKFLOW_FILE = ".github/workflows/requirements.yml"
 CLAUDE_SETTINGS = ".claude/settings.json"
+MANIFEST = ".agents/kit-manifest.json"
+
+
+def digest(data):
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def read_manifest(target):
+    path = target / MANIFEST
+    if not path.exists():
+        return {}
+    try:
+        files = json.loads(path.read_text(encoding="utf-8"))["files"]
+        if not isinstance(files, dict):
+            raise TypeError
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ValueError(f"{MANIFEST} is not readable: restore it from Git") from exc
+    return files
 
 
 def _iter_files(folder):
@@ -106,7 +129,14 @@ def merge_claude_settings(existing_text, kit_text):
     return json.dumps(existing, indent=2) + "\n", "MERGE"
 
 
-def install(target, source=ROOT, dry_run=False):
+class LocalEdits(Exception):
+    def __init__(self, paths):
+        super().__init__(f"{len(paths)} files differ from what the kit installed")
+        self.paths = paths
+
+
+def install(target, source=ROOT, dry_run=False, local="stop"):
+    """`local` says what to do with files edited in the target: stop, keep or overwrite."""
     target = pathlib.Path(target).resolve()
     source = pathlib.Path(source).resolve()
     if not target.exists() or not target.is_dir():
@@ -119,39 +149,53 @@ def install(target, source=ROOT, dry_run=False):
     def record(action, rel_path):
         actions.append(f"{action} {rel_path}")
 
-    # 1. Copy kit directories
-    for rel_dir in COPY_DIRS:
-        src_dir = source / rel_dir
-        if not src_dir.exists():
-            continue
-        for src_file in _iter_files(src_dir):
-            rel = src_file.relative_to(source).as_posix()
-            dst_file = target / rel
-            src_bytes = src_file.read_bytes()
-            if dst_file.exists():
-                if dst_file.read_bytes() == src_bytes:
-                    continue
+    # 1. Plan the kit directories and the CI workflow. Nothing is written yet.
+    installed = read_manifest(target)
+    manifest, copies, conflicts = dict(installed), [], []
+    kit_files = [f for d in COPY_DIRS if (source / d).exists() for f in _iter_files(source / d)]
+    if (source / WORKFLOW_FILE).exists():
+        kit_files.append(source / WORKFLOW_FILE)
+    for src_file in kit_files:
+        rel = src_file.relative_to(source).as_posix()
+        dst_file = target / rel
+        new = digest(src_file.read_bytes())
+        if dst_file.exists():
+            current = digest(dst_file.read_bytes())
+            if current != new:
+                if current != installed.get(rel):
+                    conflicts.append(rel)
+                    if local != "overwrite":
+                        continue
                 record("UPDATE", rel)
-            else:
-                record("CREATE", rel)
-            if not dry_run:
-                dst_file.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_file, dst_file)
+                copies.append((src_file, dst_file))
+        else:
+            record("CREATE", rel)
+            copies.append((src_file, dst_file))
+        manifest[rel] = new
+    if conflicts and local == "stop":
+        raise LocalEdits(conflicts)
+    if local == "keep":
+        for rel in conflicts:
+            record("KEEP", rel)
 
-    # 2. Copy CI workflow without touching other workflows
-    src_wf = source / WORKFLOW_FILE
-    if src_wf.exists():
-        dst_wf = target / WORKFLOW_FILE
-        src_bytes = src_wf.read_bytes()
-        if not dst_wf.exists():
-            record("CREATE", WORKFLOW_FILE)
-            if not dry_run:
-                dst_wf.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_wf, dst_wf)
-        elif dst_wf.read_bytes() != src_bytes:
-            record("UPDATE", WORKFLOW_FILE)
-            if not dry_run:
-                shutil.copy2(src_wf, dst_wf)
+    # 2. Check the settings merge now too, so a bad file can't leave half an install
+    if (source / CLAUDE_SETTINGS).exists() and (target / CLAUDE_SETTINGS).exists():
+        merge_claude_settings(
+            (target / CLAUDE_SETTINGS).read_text(encoding="utf-8"),
+            (source / CLAUDE_SETTINGS).read_text(encoding="utf-8"),
+        )
+    if not dry_run:
+        for src_file, dst_file in copies:
+            dst_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_file, dst_file)
+    if manifest != installed:
+        record("UPDATE" if installed else "CREATE", MANIFEST)
+        if not dry_run:
+            (target / MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+            (target / MANIFEST).write_text(
+                json.dumps({"files": dict(sorted(manifest.items()))}, indent=2) + "\n",
+                encoding="utf-8",
+            )
 
     # 3. Ensure requirements/open-questions.md starter exists (never overwrite existing files)
     req_starter = "requirements/open-questions.md"
@@ -205,11 +249,17 @@ def install(target, source=ROOT, dry_run=False):
 def parse_args(args):
     target = None
     dry_run = False
+    local = "stop"
     i = 0
     while i < len(args):
         arg = args[i]
         if arg == "--dry-run":
             dry_run = True
+        elif arg in ("--keep-local", "--overwrite-local"):
+            choice = arg[2:].split("-")[0]
+            if local not in ("stop", choice):
+                return None, "use only one of --keep-local and --overwrite-local"
+            local = choice
         elif arg == "--target":
             if i + 1 >= len(args):
                 return None, "--target requires a directory path"
@@ -220,7 +270,7 @@ def parse_args(args):
         i += 1
     if not target:
         return None, "missing required option: --target /path/to/repo"
-    return (target, dry_run), None
+    return (target, dry_run, local), None
 
 
 def main(argv=None, source=ROOT):
@@ -229,9 +279,19 @@ def main(argv=None, source=ROOT):
     if err:
         print(err, file=sys.stderr)
         return 2
-    target, dry_run = parsed
+    target, dry_run, local = parsed
     try:
-        actions = install(target, source=source, dry_run=dry_run)
+        actions = install(target, source=source, dry_run=dry_run, local=local)
+    except LocalEdits as exc:
+        for rel in exc.paths:
+            print(f"CONFLICT {rel}")
+        print(
+            f"error: {exc}, or were there first. Nothing was changed.\n"
+            "Commit your work, then run again with --keep-local to leave these files as "
+            "they are,\nor --overwrite-local to replace them and compare with git diff.",
+            file=sys.stderr,
+        )
+        return 1
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

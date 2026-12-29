@@ -17,5 +17,6 @@ description: Review impact, architecture, data, deployment, test and delivery pl
    - Findings, most serious first: `severity | file and ID | what goes wrong | fix`, with the severities in `agent-self-review`. Fix every Major, High and Medium, then review again.
    - `Requirements: <fingerprint>` on its own line. `python3 scripts/check_design.py --fingerprint` prints it. It ties this review to the requirements as they are now, so record it only after reading them.
    - One verdict on its own line, `DESIGN: PASS` or `DESIGN: FAIL`. A script error or an open Major, High or Medium finding means FAIL.
-4. Show a person the diagrams, the High effects, the decisions, the phases and what can't be undone. Ask if they agree. Code starts after their yes and when `python3 scripts/check_design.py --gate` passes.
-5. When requirements change, the fingerprint no longer matches: run design-impact on the difference, update the files and review again.
+4. Show a person the diagrams, the High effects, the decisions, the phases and what can't be undone. If they agree, ask them to run `python3 scripts/confirm_design.py` in their own terminal. Never run it for them or write `design/confirmation.json`. "Looks good" in chat is not the agreement.
+5. Check with `python3 scripts/check_design.py --gate`. Merge the confirmation in its own pull request, before the code.
+6. When requirements change, the fingerprint no longer matches: run design-impact on the difference, update the files, review again and ask for a new agreement. Any design edit needs a new agreement, except new rows in the Results, Performance baseline and Manual results tables.

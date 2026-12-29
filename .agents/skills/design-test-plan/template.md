@@ -21,6 +21,12 @@
 |---|---|---|---|---|
 | TC-1 | <fill: automated or manual> | <fill: command> | <fill: synthetic fixture> | <fill: every change, nightly or before release> |
 
+## Manual results
+Filled in while testing, by the person who did the check.
+
+| Test | Date | Checked by | Result | Evidence |
+|---|---|---|---|---|
+
 ## Who may do what
 | Action | Not signed in | User, own data | User, another's data | Admin | Test |
 |---|---|---|---|---|---|

@@ -63,6 +63,16 @@ LINE = re.compile(r"^- \[((?:BR|CR|IR|LR|RR|SR|NF|US)-\d+)\] (.*)$")
 ITEM_LIKE = re.compile(
     r"^\s*(?:[-*+]|\d+[.)])\s+\[(?:[A-Za-z]{2}[\s-]*\d|[A-Z]{2}-)[^\]]*\](?!\()"
 )
+QUESTION = re.compile(r"- \[Q-\d+\] (?:(?:non-)?blocking: *\S|answered: *\S.*->\s*\S)")
+# Anything that looks like a question but breaks the format, so none is just ignored.
+QUESTION_LIKE = re.compile(
+    r"[\s>]*(?:"
+    r"[*_`]*\[[*_`]*Q[\s-]*\d"
+    r"|(?:[-*+]|\d+[.)]|#+|\|)\s*(?:\[[ xX]?\]\s*)?[*_`]*"
+    r"(?:\[?[*_`]*Q[\s-]*\d|(?:non-)?blocking\b)"
+    r")",
+    re.I,
+)
 SOURCE_RE = re.compile(r"\bsource:\s*[^,)\s]")
 
 
@@ -110,6 +120,17 @@ def diff_confirmation(items, saved_items):
         k for k in current if k in saved_items and current[k] != saved_items[k]
     )
     return added, changed, removed
+
+
+def question_errors(folder=FOLDER):
+    path = folder / "open-questions.md"
+    if not path.exists():
+        return []
+    return [
+        f"{path.name}:{number} not a valid question line"
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if QUESTION_LIKE.match(line) and not QUESTION.match(line)
+    ]
 
 
 def structure(folder=FOLDER):
@@ -164,6 +185,7 @@ def structure(folder=FOLDER):
                 errors.append(f"{where} {key} must trace to BR, CR, or RR; found {t}")
         if key.startswith("US") and not item["ac"]:
             errors.append(f"{where} {key} has no acceptance criteria")
+    errors += question_errors(folder)
     return items, errors
 
 

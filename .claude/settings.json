@@ -7,6 +7,10 @@
       "Read(./**/*.key)",
       "Read(./playwright/.auth/**)",
       "Edit(/requirements/confirmation.json)",
+      "Edit(/design/confirmation.json)",
+      "Bash(python3 scripts/confirm_design.py:*)",
+      "Bash(python scripts/confirm_design.py:*)",
+      "Bash(./scripts/confirm_design.py:*)",
       "Bash(python3 scripts/confirm_requirements.py:*)",
       "Bash(python scripts/confirm_requirements.py:*)",
       "Bash(./scripts/confirm_requirements.py:*)"

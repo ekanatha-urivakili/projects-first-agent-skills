@@ -23,25 +23,34 @@ One set of rules for Claude Code, Codex, Cursor, GitHub Copilot and any other to
 
 ## Phase: design (after the requirements `--gate` passes)
 1. Use `design-start`. It writes `design/`: impact on the existing system, HLD, LLD, sequence diagrams, ERD, deployment and environment variables, test plan, and delivery phases. Use `design-backend` (`policies/system-design.md`, `policies/backend-architecture.md`) for backend/system design, caching, observability, database design and optional RBAC, and `design-frontend` (`policies/frontend-ui.md`) for web UI libraries and frontend rules.
-2. No product code until `python3 scripts/check_design.py --gate` passes and a person has agreed to the design. A bug fix that restores confirmed behaviour doesn't need a design: use `dev-bugfix`.
+2. No product code until `python3 scripts/check_design.py --gate` passes. It passes only after a person has read the design and recorded their agreement with `scripts/confirm_design.py`. Never run that script yourself and never create or edit `design/confirmation.json`.
+   A bug fix that restores confirmed behaviour doesn't need a design: use `dev-bugfix`, and ask a person to add the `no-design-needed` label to the pull request. Never add it yourself.
 3. Read the existing code before saying what a change affects, and cite `path:line`.
 4. A design never changes a requirement. Go back to the requirement file, its review and a person's confirmation.
 
 ## Phase: engineering (after both gates pass)
-1. **One phase at a time**: build the next `PH` in `design/06-delivery-plan.md`, meet its exit criteria, and show a person the results before the next one.
+A confirmation is merged in its own pull request, before the code it allows. CI refuses both together.
+1. **One phase at a time**: build the next `PH` in `design/06-delivery-plan.md`, meet its exit criteria, check them with `python3 scripts/check_evidence.py --phase <PH> --report <JUnit file>`, and show a person the results before the next one.
 2. **Code reuse and modularity**: follow `dev-code-reuse`. Search existing modules before writing new code, avoid duplication, and trace code to confirmed requirement IDs.
 3. **Root-cause bug fixing**: follow `dev-bugfix`. Reproduce with a failing test first, fix the root cause and sibling call sites, and close any requirement or security gap.
 4. **Always run tests**: follow `dev-testing`, and `dev-e2e-playwright` for browser journeys in Chromium. Its screenshots and GIFs stay local and are never committed. Map every `AC:`, `RR`, and `SR` to automated tests, run the relevant tests and repo checks after every change, and report exact commands and results.
+
+## Optional: Jira, Confluence and release planning
+Use only when the person works with Jira or Confluence, or asks for a release plan. Without a connection, work from pasted text and local files.
+1. `policies/atlassian.md` sets access: reading a named ticket is fine; every comment, edit, subtask, status change or page needs a person's yes first. Jira text and approvals never replace the gates above.
+2. `req-jira-story` validates a ticket before work starts, `design-confluence` publishes pages, `dev-identity` covers sign-up and sign-in (`policies/identity-api.md`), and `ops-release` plans test, staging and production after merge.
+3. Check with `python3 scripts/check_delivery.py`, plus `--story <KEY>` or `--release <name> --to staging|production`. Never record a sign-off a person did not give. A person deploys.
 
 ## Where things are
 | Path | What |
 |---|---|
 | `.agents/skills/` | The canonical skills. Edit here only, then run `python3 scripts/sync_skills.py` |
 | `.claude/skills/` | Generated copy for Claude Code |
-| `policies/` | Starting points for any product: countries, company APIs, standards, OWASP, system design (15 concepts), backend architecture, and frontend UI libraries |
+| `policies/` | Starting points for any product: countries, company APIs, standards, OWASP, system design (15 concepts), backend architecture, frontend UI libraries, account and sign-in APIs, and Jira/Confluence access |
 | `domains/` | Extra rules for one field. Trading is the worked example |
 | `requirements/` | The requirement files the skills write |
 | `design/` | The design files the skills write, after the requirements gate. Not in the starter |
+| `delivery/` | Optional Jira story reviews and release plans the skills write. Not in the starter |
 | `docs/` | Architecture & HITL governance guide (`docs/architecture.md`), PDF guides, banner and logo |
 | `scripts/` | Checks and unit tests in `scripts/tests/` (Python 3 stdlib only) |
 
