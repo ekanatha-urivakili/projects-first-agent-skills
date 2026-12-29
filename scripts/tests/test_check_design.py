@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent.parent
 TESTS_DIR = pathlib.Path(__file__).resolve().parent
@@ -15,6 +16,7 @@ for directory in (SCRIPTS_DIR, TESTS_DIR):
 
 import check_design as cd
 import check_requirements as cr
+import confirm_design
 from test_check_requirements import write_valid_requirements
 
 SKILLS = SCRIPTS_DIR.parent / ".agents/skills"
@@ -26,6 +28,16 @@ TEMPLATES = {
     "05-test-plan.md": "design-test-plan/template.md",
     "06-delivery-plan.md": "design-delivery-plan/template.md",
 }
+
+
+def agree(design, required, name="Ada", tty=True):
+    stdin = mock.MagicMock()
+    stdin.isatty.return_value = tty
+    out = io.StringIO()
+    with mock.patch.object(sys, "stdin", stdin), mock.patch(
+        "builtins.input", return_value=name
+    ), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        return confirm_design.main(design, required), out.getvalue()
 
 
 class CheckDesignTests(unittest.TestCase):
@@ -56,6 +68,7 @@ class CheckDesignTests(unittest.TestCase):
             "07-design-review.md",
             f"Requirements: {cd.fingerprint(self.required)}\n\nDESIGN: PASS\n",
         )
+        agree(self.design, self.required)
 
     def write(self, name, text):
         (self.design / name).write_text(text, encoding="utf-8")
@@ -108,6 +121,53 @@ class CheckDesignTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("requirements: 06-prd.md changed since it was confirmed", problems)
         self.assertTrue(any("not written for the current requirements" in p for p in problems))
+
+    def test_gate_needs_a_person_to_agree_to_this_design(self):
+        saved = self.design / "confirmation.json"
+        saved.unlink()
+        self.assert_problems("design not agreed by a person (scripts/confirm_design.py)")
+        for text in ("{", "[]", '{"agreed_by": " ", "date": "2026-12-29", "files": {}}',
+                     '{"agreed_by": "Ada", "date": "soon", "files": {}}',
+                     '{"agreed_by": "Ada", "date": "2026-12-29", "files": []}'):
+            with self.subTest(text):
+                saved.write_text(text, encoding="utf-8")
+                self.assert_problems("design/confirmation.json is not readable")
+
+    def test_design_changed_after_agreement_fails(self):
+        plan = "06-delivery-plan.md"
+        self.write(plan, (self.design / plan).read_text(encoding="utf-8") + "\nMore scope.\n")
+        self.assert_problems(f"{plan} changed since a person agreed to the design")
+
+    def test_recording_results_keeps_the_agreement_but_new_items_do_not(self):
+        plan = self.design / "06-delivery-plan.md"
+        text = plan.read_text(encoding="utf-8")
+        row = "| PH-1 | 2026-12-29 | abc | TC-1 passed | Ada |\n"
+        self.assertTrue(text.endswith("|---|---|---|---|---|\n"))
+        plan.write_text(text + row, encoding="utf-8")
+        self.assertEqual(self.run_check("--gate")[0], 0)
+        plan.write_text(text + row + "Also build a payments page.\n", encoding="utf-8")
+        self.assertEqual(self.run_check("--gate")[0], 1)
+        # A heading inside a fenced code block does not open a Results section.
+        arch = self.design / "02-architecture.md"
+        base_arch = arch.read_text(encoding="utf-8") + "\n```md\n## Results\n```\n| a | b |\n"
+        arch.write_text(base_arch, encoding="utf-8")
+        plan.write_text(text, encoding="utf-8")
+        self.assertEqual(agree(self.design, self.required)[0], 0)
+        arch.write_text(base_arch + "| injected | row |\n", encoding="utf-8")
+        self.assertEqual(self.run_check("--gate")[0], 1)
+
+    def test_confirm_design_refuses_agents_unready_designs_and_empty_names(self):
+        saved = self.design / "confirmation.json"
+        saved.unlink()
+        self.assertEqual(agree(self.design, self.required, tty=False)[0], 1)
+        self.assertEqual(agree(self.design, self.required, name=" ")[0], 1)
+        self.write("07-design-review.md", "DESIGN: FAIL\n")
+        code, out = agree(self.design, self.required)
+        self.assertEqual(code, 1)
+        self.assertIn("Not ready", out)
+        self.assertFalse(saved.exists())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(confirm_design.main(self.design, self.required, argv=["--nope"]), 2)
 
     def test_line_rules(self):
         cases = [
@@ -196,6 +256,7 @@ class CheckDesignTests(unittest.TestCase):
         )
         self.replace("05-test-plan.md", "# Test plan", "# Test plan\n\nN/A e2e: no screens")
         self.replace("03-data-model.md", "# Data model", "# Data model\n\nN/A erd: stores nothing")
+        agree(self.design, self.required)
         self.assertEqual(self.run_check("--gate")[0], 0)
 
     def test_secret_default_is_refused_without_printing_it(self):
@@ -254,6 +315,7 @@ class CheckDesignTests(unittest.TestCase):
             f"Requirements: {cd.fingerprint(self.required)}\n\n"
             "DESIGN: PASS\n",
         )
+        agree(self.design, self.required)
         self.assertEqual(self.run_check("--gate")[0], 0)
 
     def test_review_verdict_inside_code_block_does_not_pass(self):
@@ -282,6 +344,7 @@ class CheckDesignTests(unittest.TestCase):
             "    worker -->|minimum data| supplier\n```",
             "    worker -->|minimum data| supplier\n~~~",
         )
+        agree(self.design, self.required)
         self.assertEqual(self.run_check("--gate")[0], 0)
 
     def test_indented_variable_table_and_blank_name_secret_are_caught(self):
@@ -367,6 +430,7 @@ class CheckDesignTests(unittest.TestCase):
                 f"Requirements: {fp}\n\nDESIGN: PASS\n", encoding="utf-8"
             )
 
+            self.assertEqual(agree(des_dir, req_dir)[0], 0)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 code = cd.main(["--gate"], des_dir, req_dir)

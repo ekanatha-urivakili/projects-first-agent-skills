@@ -85,6 +85,72 @@ class InstallTests(unittest.TestCase):
                 "{not valid json",
             )
 
+    def _run(self, target, *extra):
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out), mock.patch("sys.stderr", out):
+            rc = installer.main(["--target", str(target), *extra])
+        return rc, out.getvalue()
+
+    def test_local_edits_stop_the_upgrade_before_anything_is_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            self.assertEqual(self._run(target)[0], 0)
+            workflow = target / installer.WORKFLOW_FILE
+            workflow.write_text(workflow.read_text(encoding="utf-8") + "# ours\n", encoding="utf-8")
+            deleted = target / "policies/owasp.md"
+            deleted.unlink()
+            for extra in ((), ("--dry-run",)):
+                rc, out = self._run(target, *extra)
+                self.assertEqual(rc, 1)
+                self.assertIn(f"CONFLICT {installer.WORKFLOW_FILE}", out)
+                self.assertFalse(deleted.exists())
+
+            rc, out = self._run(target, "--keep-local")
+            self.assertEqual(rc, 0)
+            self.assertTrue(deleted.exists())
+            self.assertIn("# ours", workflow.read_text(encoding="utf-8"))
+            # Still known to be a local edit next time.
+            self.assertEqual(self._run(target)[0], 1)
+
+            self.assertEqual(self._run(target, "--overwrite-local")[0], 0)
+            self.assertNotIn("# ours", workflow.read_text(encoding="utf-8"))
+            self.assertEqual(self._run(target)[0], 0)
+
+    def test_untouched_old_kit_files_are_upgraded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            self._run(target)
+            old = target / "policies/owasp.md"
+            old.write_bytes(b"old kit text\n")
+            manifest = target / installer.MANIFEST
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["files"]["policies/owasp.md"] = installer.digest(b"old kit text\n")
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            old.write_bytes(b"old kit text\r\n")  # Git on Windows may change line ends
+            rc, out = self._run(target)
+            self.assertEqual(rc, 0, out)
+            self.assertIn("UPDATE policies/owasp.md", out)
+
+    def test_same_named_file_that_the_kit_did_not_install_is_a_conflict(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            (target / "scripts").mkdir()
+            (target / "scripts/install.py").write_text("print('mine')\n", encoding="utf-8")
+            rc, out = self._run(target)
+            self.assertEqual(rc, 1)
+            self.assertIn("CONFLICT scripts/install.py", out)
+            self.assertFalse((target / "AGENTS.md").exists())
+
+    def test_damaged_manifest_and_conflicting_options_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            self.assertEqual(self._run(target, "--keep-local", "--overwrite-local")[0], 2)
+            (target / ".agents").mkdir()
+            (target / installer.MANIFEST).write_text("[]", encoding="utf-8")
+            rc, out = self._run(target)
+            self.assertEqual(rc, 1)
+            self.assertIn("kit-manifest.json", out)
+
     def test_refuses_installing_into_kit_repo_itself_or_subdir(self):
         for target in (installer.ROOT, installer.ROOT / "scripts"):
             with self.subTest(target=target):

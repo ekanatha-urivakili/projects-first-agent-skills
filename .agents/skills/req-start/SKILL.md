@@ -10,6 +10,8 @@ Do not propose architecture, pick technology, design schemas or write product co
 First, ask what the product is, which field it is in, and which governance profile fits (`lite`, `standard`, or `strict`; default `strict`). If `domains/` has a pack for that field, read it before step 1.
 If not, and the field is regulated or handles money, health, children or safety, use req-domain-pack to make one.
 
+If the work comes from a Jira ticket, run the optional `req-jira-story` first: it lists what the ticket leaves out and feeds the steps below.
+
 ## Context discipline
 Read only the `SKILL.md` and specific `policies/` or `domains/` file needed for the active step. Do not preload unused skills, policy references, or unrelated domain packs into context.
 

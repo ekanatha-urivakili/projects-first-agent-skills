@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Closed six gaps in the gates. **If your project already uses the kit, read this before upgrading:**
+  - CI runs the gates from the base commit (`scripts/check_changes.py`), so a pull request can't change the scripts that check it. A `confirmation.json` can't be merged together with product code.
+  - Only the kit's own files skip the gates. Deployment scripts, other workflows and web pages under `docs/` now need them.
+  - Product code always needs a design, even with no `design/` folder. A person can exempt a fix with the `no-design-needed` label.
+  - A person records their agreement to the design with `scripts/confirm_design.py` in `design/confirmation.json`. Each existing design needs this once.
+  - A question in `open-questions.md` that isn't in the documented format fails the check, including an answered one with no `-> answer`.
+  - `scripts/check_evidence.py` compares a JUnit report with the tests planned for a phase.
+  - `scripts/install.py` stops when a kit file was edited locally (`--keep-local`, `--overwrite-local`). The first upgrade from v1.3.0 or older lists every kit file that changed.
+  - The repository variable `KIT_MIN_PROFILE` sets the lowest allowed profile without editing the workflow.
+- Corrected statements in `README.md` and `SECURITY.md` that claimed more than the scripts do.
+- Added an **optional Jira, Confluence and release track** (33 → 37 skills). Projects that don't use it are unaffected:
+  - `req-jira-story` checks a ticket for callers, endpoints, headers, bodies, status codes, roles, success and failure criteria, quality targets, OWASP, notifications, MFA and tests, and turns the answers into requirement IDs.
+  - `design-confluence` publishes the Git documents as pages. `dev-identity` covers sign-up, sign-in, reset, TOTP and passkeys, with integration tests against a real local Ory, Keycloak or OpenBao.
+  - `ops-release` plans test, staging and production: configuration, deployment, support notice, escalation, regression and edge cases, known issues with Jira keys, and sign-offs.
+  - `policies/atlassian.md` (access and approval rules) and `policies/identity-api.md` (contract, rules and tests for account APIs).
+  - `scripts/check_delivery.py` with unit tests, run in CI. It fails a story marked READY with an open gap, and a production plan with a missing sign-off, a different build or a ticket that skipped staging.
 - Added **tiered governance profiles** (`lite`, `standard`, `strict`) to `scripts/check_requirements.py`, `scripts/confirm_requirements.py`, and `scripts/check_design.py`:
   - The human locks the chosen profile in `requirements/confirmation.json` via `--profile`; CLI flags cannot override or downgrade a confirmed profile, and CI can enforce a minimum tier with `--min-profile`.
   - Added per-ID normalized SHA-256 hashes (`items`) to `confirmation.json`, ID-level drift reporting on `check_requirements.py --gate`, and `confirm_requirements.py --delta` for fast mid-sprint re-confirmation.

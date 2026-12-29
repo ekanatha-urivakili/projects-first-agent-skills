@@ -2,6 +2,7 @@ name: requirements
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -16,6 +17,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # First, before any code from the pull request runs. The gates come from the base commit,
+      # so a pull request can't edit the check that judges it. It can still edit this file:
+      # a person reviews every change under .github/ (see docs/architecture.md).
+      - name: Require confirmed requirements and an agreed design
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          MIN_PROFILE: ${{ vars.KIT_MIN_PROFILE }}
+          NO_DESIGN: ${{ contains(github.event.pull_request.labels.*.name, 'no-design-needed') }}
+          KIT: ${{ github.repository == 'ekanatha-urivakili/projects-first-agent-skills' }}
+        run: |
+          set -euo pipefail
+          gates=$(mktemp -d)
+          trap 'rm -rf "$gates"' EXIT
+          if git cat-file -e "$BASE:scripts/check_changes.py" 2>/dev/null; then
+            git archive "$BASE" scripts | tar -x -C "$gates"
+          else
+            echo "::warning::The base branch has no scripts/check_changes.py yet, so this pull request is checked with its own copy. A person must review the kit files in it."
+            cp -R scripts "$gates/scripts"
+          fi
+          set -- --base "$BASE" --min-profile "$MIN_PROFILE"
+          if [ "$NO_DESIGN" = true ]; then set -- "$@" --no-design-needed; fi
+          if [ "$KIT" = true ]; then set -- "$@" --kit-repository; fi
+          python3 "$gates/scripts/check_changes.py" "$@"
       - name: Check skill copies
         run: python3 scripts/sync_skills.py --check
       - name: Run script tests
@@ -24,35 +49,5 @@ jobs:
         run: python3 scripts/check_requirements.py
       - name: Check design formatting
         run: python3 scripts/check_design.py
-      - name: Require confirmation for changes outside the kit
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          changed_paths=$(mktemp)
-          trap 'rm -f "$changed_paths"' EXIT
-          git diff --name-only --no-renames -z "$BASE"...HEAD > "$changed_paths"
-
-          design=no product=no
-          while IFS= read -r -d '' path; do
-            case "$path" in
-              .agents/*|.claude/*|.cursor/*|.github/*|docs/*|policies/*|domains/*|requirements/*|scripts/*)
-                ;;
-              AGENTS.md|CLAUDE.md|README.md|DISCLAIMER.md|CONTRIBUTING.md|CODE_OF_CONDUCT.md|SECURITY.md|CHANGELOG.md|.gitattributes|.gitignore|LICENSE)
-                ;;
-              design/*)
-                design=yes
-                ;;
-              *)
-                product=yes
-                ;;
-            esac
-          done < "$changed_paths"
-
-          if [ "$design$product" != nono ]; then
-            python3 scripts/check_requirements.py --gate
-          fi
-          # Projects that have a design, or delete it here, must have it ready before product code changes.
-          if [ "$product" = yes ] && { [ -d design ] || [ "$design" = yes ]; }; then
-            python3 scripts/check_design.py --gate
-          fi
+      - name: Check optional Jira story and release files
+        run: python3 scripts/check_delivery.py

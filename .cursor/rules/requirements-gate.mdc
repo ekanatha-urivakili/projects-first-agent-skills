@@ -4,9 +4,10 @@ alwaysApply: true
 ---
 Follow AGENTS.md.
 - Do not propose architecture or write product code until `python3 scripts/check_requirements.py --gate` passes.
-- Only a person runs `scripts/confirm_requirements.py` or writes `requirements/confirmation.json`.
+- Only a person runs `scripts/confirm_requirements.py` or `scripts/confirm_design.py`, writes either `confirmation.json`, or adds the `no-design-needed` label.
 - Follow `agent-grounding` (no hallucinations, no assumptions) and `agent-guardrails` (HITL checkpoints, prompt-injection defense).
 - Before calling work finished, follow `agent-self-review`: fix every Major, High and Medium issue, then review again.
 - If anything is unclear, ask with `req-clarify` instead of guessing.
-- After `--gate` passes, follow `design-start`. Write product code when `python3 scripts/check_design.py --gate` passes and a person agrees. Bug fixes that restore confirmed behaviour don't need a design.
+- After `--gate` passes, follow `design-start`. Write product code when `python3 scripts/check_design.py --gate` passes, which needs a person's recorded agreement. Bug fixes that restore confirmed behaviour don't need a design.
+- Jira, Confluence and release planning are optional: `req-jira-story`, `design-confluence`, `dev-identity`, `ops-release`. Write to them only after a person approves the exact text.
 - When writing code, follow `dev-code-reuse`, `dev-bugfix`, `dev-e2e-playwright`, and `dev-testing` (always run tests after edits).

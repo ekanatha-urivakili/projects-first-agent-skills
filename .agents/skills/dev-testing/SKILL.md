@@ -29,5 +29,6 @@ Use this skill for every code, script, or configuration change (for product code
    - Fast and isolated: clean up temporary files and state after each test.
 6. **Before handing off**:
    - Run repository gates (`python3 scripts/sync_skills.py --check`, `python3 scripts/check_requirements.py`, `python3 scripts/check_design.py`, and `--gate` for both checks when product code changed) alongside the test suite.
+   - At the end of a phase, have the test runner write a JUnit XML report and run `python3 scripts/check_evidence.py --phase <PH> --report <file>`. It fails if a planned test failed, was skipped or never ran. A manual test needs its row under "Manual results", written by the person who did it.
    - Report by kind: TC ids passed, failed and not run, with the reason for each one not run.
    - Finish with `agent-self-review`.

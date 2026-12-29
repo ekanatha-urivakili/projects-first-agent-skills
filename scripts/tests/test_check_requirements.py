@@ -130,6 +130,44 @@ class CheckRequirementsTests(unittest.TestCase):
             self.assertIn("open question Q-1", joined)
             self.assertIn("GATE: PASS", joined)
 
+    def test_badly_written_questions_are_not_silently_ignored(self):
+        bad = (
+            "- [Q-1] Blocking: who pays?",
+            "* [Q-1] blocking: who pays?",
+            "  - [Q-1] blocking: who pays?",
+            "- [Q-1] **blocking**: who pays?",
+            "- **[Q-1]** blocking: who pays?",
+            "- [Q1] blocking: who pays?",
+            "- [q-1] blocking: who pays?",
+            "- Q-1 blocking: who pays?",
+            "- [ ] Q-1 who pays?",
+            "1. [Q-1] blocking: who pays?",
+            "### Q-1 who pays?",
+            "| Q-1 | blocking | who pays? |",
+            "[Q-1] blocking: who pays?",
+            "- blocking: who pays?",
+            "- [Q-1] blocking:",
+            "- [Q-1] answered: who pays?",
+        )
+        good = (
+            "# Open questions",
+            "Questions about cost come first.",
+            "- [Q-1] answered: Who pays? -> The team (Ada, 2026-12-29)",
+            "- [Q-2] non-blocking: Dark mode?",
+            "  It depends on Q-1.",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            questions = folder / "open-questions.md"
+            for line in bad:
+                with self.subTest(line=line):
+                    questions.write_text("# Open\n" + line + "\n", encoding="utf-8")
+                    self.assertEqual(
+                        cr.structure(folder)[1],
+                        ["open-questions.md:2 not a valid question line"])
+            questions.write_text("\n".join(good) + "\n", encoding="utf-8")
+            self.assertEqual(cr.structure(folder)[1], [])
+
     def test_must_checks_acceptance_criteria_for_unverified_facts(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)

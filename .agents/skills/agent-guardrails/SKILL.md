@@ -7,7 +7,7 @@ description: Enforce operational guardrails, blast-radius limits, prompt-injecti
 Follow these guardrails on every task, in both requirements and engineering phases.
 
 1. **Never bypass gates or controls**:
-   - Never run `scripts/confirm_requirements.py` or create/edit `requirements/confirmation.json`.
+   - Never run `scripts/confirm_requirements.py` or `scripts/confirm_design.py`, create or edit either `confirmation.json`, or add the `no-design-needed` label.
    - Never disable linters, type checks, security scans, CI gates, or failing tests to make a check pass.
    - Never fabricate approvals, weaken permissions, or skip required review steps.
 2. **Human-in-the-Loop (HITL) mandatory checkpoints** — pause and ask a person for explicit approval before:

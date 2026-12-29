@@ -4,11 +4,13 @@
 No option:       lines, IDs, traces and environment variables of whatever exists.
 --gate:          also the requirements gate, every file present for the confirmed
                  profile, every Must delivered and tested, diagrams, nothing left
-                 to fill, review PASS.
+                 to fill, review PASS, and a person's agreement to these files
+                 (scripts/confirm_design.py).
 --fingerprint:   print the value that ties the review to the requirements now.
 --min-profile P: require the confirmed profile to be at least P (lite/standard/strict).
 """
 import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -321,6 +323,76 @@ def ready(folder, items, skipped, required, required_folder, profile=requirement
     return errors
 
 
+# Tables filled in while building. Recording a result doesn't change what was agreed.
+RECORDS = ("Results", "Performance baseline", "Manual results")
+
+
+def agreed_digest(path):
+    """Hash a design file without the rows of its result tables."""
+    kept, section, fence = [], None, None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        mark = FENCE.match(line)
+        if mark and fence in (None, mark.group(1)):
+            fence = None if fence else mark.group(1)
+            kept.append(line)
+            continue
+        if fence is None:
+            heading = re.match(r"^#+ +(.+?)\s*$", line)
+            if heading:
+                section = heading.group(1)
+            if section in RECORDS and line.lstrip().startswith("|"):
+                continue
+        kept.append(line)
+    return hashlib.sha256("\n".join(kept).encode("utf-8")).hexdigest()
+
+
+def agreed_digests(folder=FOLDER):
+    return {
+        path.relative_to(folder).as_posix(): agreed_digest(path)
+        for path in sorted(folder.rglob("*.md"))
+    }
+
+
+def agreement(folder=FOLDER):
+    """Errors unless a person agreed to the design files as they are now."""
+    path = folder / "confirmation.json"
+    if not path.exists():
+        return ["design not agreed by a person (scripts/confirm_design.py)"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        saved = data["files"]
+        valid = (
+            isinstance(saved, dict)
+            and data["agreed_by"].strip()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", data["date"])
+        )
+    except (ValueError, TypeError, KeyError, AttributeError, OSError):
+        valid = False
+    if not valid:
+        return ["design/confirmation.json is not readable"]
+    current = agreed_digests(folder)
+    return [
+        f"{name} changed since a person agreed to the design"
+        for name in sorted(current.keys() | saved.keys())
+        if current.get(name) != saved.get(name)
+    ]
+
+
+def gate_problems(folder=FOLDER, required_folder=requirements.FOLDER, min_profile=None):
+    """Design items, and everything that must be right before a person agrees."""
+    required, problems = requirements.structure(required_folder)
+    profile = requirements.active_profile(required_folder)
+    problems += requirements.before_confirmation(required, required_folder, profile=profile)
+    problems += requirements.confirmation(
+        required_folder, items=required, min_profile=min_profile
+    )
+    problems = [f"requirements: {p}" for p in problems]
+    items, skipped, errors = structure(folder, required)
+    problems += errors
+    problems += ready(folder, items, skipped, required, required_folder, profile=profile)
+    return items, problems
+
+
 def parse_args(args):
     gate = False
     want_fingerprint = False
@@ -362,22 +434,15 @@ def main(argv=None, folder=FOLDER, required_folder=requirements.FOLDER):
     if not folder.exists() and not gate:
         print("OK: no design files yet")
         return 0
-    required, problems = requirements.structure(required_folder)
-    profile = requirements.active_profile(required_folder)
     if gate:
-        problems += requirements.before_confirmation(
-            required, required_folder, profile=profile
-        )
-        problems += requirements.confirmation(
-            required_folder, items=required, min_profile=min_profile
-        )
-    problems = [f"requirements: {p}" for p in problems]
-    items, skipped, errors = structure(folder, required)
-    problems += errors
-    if gate:
-        problems += ready(
-            folder, items, skipped, required, required_folder, profile=profile
-        )
+        items, problems = gate_problems(folder, required_folder, min_profile)
+        # Ask a person to agree only once everything else is right.
+        problems = problems or agreement(folder)
+    else:
+        required, problems = requirements.structure(required_folder)
+        problems = [f"requirements: {p}" for p in problems]
+        items, _, errors = structure(folder, required)
+        problems += errors
     print("\n".join(problems) if problems else f"OK: {len(items)} design items")
     return 1 if problems else 0
 

@@ -28,12 +28,14 @@ Every profile still enforces full `Must` -> `DC`/`TC`/`PH` coverage, `SR` -> `se
 
 Companion guides used during steps 2–4: `design-backend` (15 core system design concepts, backend architecture rules, caching, observability, database design, optional RBAC) and `design-frontend` (UI design libraries, React/Next.js/Angular/Vue/TypeScript/Vite/Tailwind/CSS/HTML/JS architecture, accessibility and browser security).
 
+Optional: `dev-identity` and `policies/identity-api.md` when the design touches accounts or sign-in, and `design-confluence` to publish the reviewed files as pages.
+
 Each skill has templates beside it. Copy the template, then replace every `<fill: ...>`.
 Read the files that exist, then run the first step that is missing. Run `python3 scripts/check_design.py` after each step.
-Product code starts when `python3 scripts/check_design.py --gate` passes and a person has agreed to the design.
+Product code starts when a person has recorded their agreement with `scripts/confirm_design.py`, `python3 scripts/check_design.py --gate` passes, and that confirmation is merged.
 
 ## When a full design is not needed
-- A bug fix that restores confirmed behaviour: use `dev-bugfix`. Come back here if it changes an interface, stored data, configuration or permissions.
+- A bug fix that restores confirmed behaviour: use `dev-bugfix`, and ask a person to label the pull request `no-design-needed`. Come back here if it changes an interface, stored data, configuration or permissions.
 - Match the depth to the change. A small feature may need a few lines per file. Say why a file is short; don't skip it.
 
 ## Rules for every file
