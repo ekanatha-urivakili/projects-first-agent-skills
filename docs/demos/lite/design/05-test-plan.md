@@ -1,9 +1,10 @@
-# 05 Test Plan — Trading 212 Portfolio & Risk Watchlist (`lite`)
+# 05 Test plan: Trading 212 watchlist
 
-## Planned test cases
-- [TC-1] unit: Sector concentration and drawdown evaluator flags holdings exceeding threshold with `action_mode: "manual_review_only"`, `data_delayed: true`, and ISO-8601 `captured_at` (trace: US-1, US-2, RR-2, DC-3)
-  Expect: Returns accurate sector weights summing to 100%, emits alert for drawdown <= -8%, and sets `data_delayed: true`.
-- [TC-2] integration: Trading 212 adapter fetches Invest/ISA positions via GET only, blocks any non-GET call, and returns HTTP 429 with `Retry-After` plus last cached snapshot on rate limit (trace: US-1, RR-1, DC-2)
-  Expect: Only allowlisted GET URLs are called; attempting POST/DELETE raises ReadOnlyViolationError; HTTP 429 preserves cached snapshot.
-- [TC-3] security: Unauthenticated calls to `/api/v1/portfolio/summary` and `/api/v1/portfolio/alerts` are rejected, and simulated upstream errors never leak `T212_API_KEY` in logs or HTTP responses (trace: SR-1, SR-2, US-2, DC-1, DC-2)
-  Expect: Missing/invalid bearer token returns HTTP 401; error responses and captured logs contain zero occurrences of the API key string.
+Automated tests use a local stub of the Trading 212 API. They never use a real key.
+
+- [TC-1] unit: Calculator works out shares and losses, including a zero cost, a gain and a loss exactly on the limit (trace: US-1, US-2, RR-2, DC-3)
+  Expect: Shares add up to 100% within 0.01; 1,000 to 900 gives 10.00; a loss equal to the limit is not listed.
+- [TC-2] integration: Client sends only the two allowed GET requests, and handles 429, a timeout and no earlier snapshot (trace: US-1, RR-1, RR-2, DC-2)
+  Expect: The stub sees no other method or path; every answer says `real_time: false`; 429 gives the old snapshot with `stale: true` and no call before the reset time; no snapshot gives 503.
+- [TC-3] security: Endpoints refuse a missing token, a wrong token and a foreign `Host` header, and credentials never appear in logs, errors or the cache (trace: SR-1, SR-2, US-2, DC-1, DC-2)
+  Expect: 401 for the token cases and 400 for the header; a search of logs, responses and the SQLite file finds neither the key nor the secret.

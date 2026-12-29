@@ -1,5 +1,5 @@
-# 06 Delivery Plan — Trading 212 Portfolio & Risk Watchlist (`lite`)
+# 06 Delivery plan: Trading 212 watchlist
 
-- [PH-1] Phase: Build local read-only Trading 212 adapter, drawdown analyser, and 127.0.0.1 authenticated API server (trace: DC-1, DC-2, DC-3, US-1, US-2, RR-1, RR-2, SR-1, SR-2, TC-1, TC-2, TC-3)
-  Exit: TC-1, TC-2, TC-3 pass in JUnit XML verified by `scripts/check_evidence.py --phase PH-1`.
-  Rollback: Stop local server process, revoke local session token, and revert `src/` commits.
+- [PH-1] Phase: Read-only client, calculator and local API (trace: DC-1, DC-2, DC-3, US-1, US-2, RR-1, RR-2, SR-1, SR-2)
+  Exit: TC-1, TC-2 and TC-3 pass, checked with `python3 scripts/check_evidence.py --phase PH-1 --report test-results.xml`.
+  Rollback: Stop the app, install the previous version and delete the SQLite file. If the credentials may have leaked, revoke the API key in Trading 212 first.

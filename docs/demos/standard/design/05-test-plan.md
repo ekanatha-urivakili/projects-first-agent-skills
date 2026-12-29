@@ -1,15 +1,31 @@
-# 05 Test Plan — Alpaca US Trading Analysis Engine (`standard`)
+# 05 Test plan: Alpaca order confirmation
 
-## Planned test cases
-- [TC-1] unit: Notional cap validator rejects orders above $5,000, requires non-empty `Idempotency-Key`, and writes rejected audit row (trace: US-2, RR-1, RR-2, DC-2, DC-4)
-  Expect: Returns HTTP 422 on notional > cap, HTTP 400 on missing Idempotency-Key, and persists an immutable rejected audit row.
-- [TC-2] integration: Alpaca Connect OAuth callback validates `state` + PKCE, encrypts tokens via KMS, and blocks Live mode when `ALPACA_LIVE_APPROVED=false` (trace: US-1, CR-2, SR-2, IM-1, DC-3)
-  Expect: Valid callback stores ciphertext only; mismatched `state` returns 400; Live submission returns 403 when `ALPACA_LIVE_APPROVED=false`.
-- [TC-3] security: Cross-tenant confirmation attempt (Tenant B JWT targeting Tenant A order ID) is rejected with 403 and zero broker orders, and OAuth tokens never appear in API responses or logs (trace: SR-1, SR-2, US-2, IM-1, IM-2, DC-2, DC-3)
-  Expect: Tenant B receives HTTP 403 Forbidden; Alpaca mock receives 0 calls; response/logs contain zero plaintext tokens.
-- [TC-4] e2e: Playwright Chromium journey signs in, reviews general signal disclaimer with keyboard navigation (WCAG 2.1 AA axe scan), confirms staged Paper order, and verifies single order on duplicate click (trace: US-2, CR-1, NF-2, DC-1, DC-2)
-  Expect: Zero serious/critical axe violations; confirmation dialog displays disclaimer and notional value; duplicate submit produces exactly 1 Alpaca Paper order.
-- [TC-5] regression: Existing auth JWT session refresh and gateway rate-limiter continue passing alongside new idempotency middleware and p95 latency <= 300 ms (trace: NF-1, IM-1, IM-2, DC-2, DC-3)
-  Expect: Existing auth and rate-limit suites pass; 100-request benchmark on confirm endpoint (mocked upstream) stays at p95 <= 300 ms.
-- [TC-6] compliance: General-signal endpoint serves identical non-personalised scores across distinct user profiles and blocks live broker execution until `ALPACA_LIVE_APPROVED=true` (trace: CR-1, CR-2, DC-1, DC-3)
-  Expect: Two accounts with different holdings receive identical signal payload with informational disclaimer; Live order route returns 403 under default flag.
+Automated tests use an Alpaca stub that can accept, refuse, answer late, or accept and then drop the connection.
+
+## Connect an account (PH-1)
+- [TC-1] integration: OAuth start and callback with a valid, missing, used, expired and foreign `state` (trace: US-1, SR-2, DC-3)
+  Expect: Only the valid one stores a token, and what is stored is encrypted; the others give 400 and store nothing.
+- [TC-2] security: Alpaca tokens and the app secret never reach a browser, log or error, and only the sign-in service role can read the token table (trace: SR-2, IM-1, DC-3)
+  Expect: A search of every response and log for the stub's token finds nothing; another role's query is refused.
+- [TC-3] compliance: Live connections are refused while `ALPACA_LIVE_APPROVED` is false (trace: CR-2, US-1, DC-3)
+  Expect: 403 and no redirect to Alpaca.
+- [TC-4] regression: Existing sign-in, session refresh and sign-out (trace: IM-1, DC-3)
+  Expect: The existing suite passes unchanged.
+
+## Confirm an order (PH-2)
+- [TC-5] unit: Cap and state rules, including an order exactly on the cap, an expired order and a confirmed order (trace: US-2, RR-1, RR-3, DC-2)
+  Expect: 5,000.00 is allowed and 5,000.01 is refused; only STAGED can become SUBMITTING.
+- [TC-6] integration: 20 confirmations at the same moment, an accepted order whose answer is lost, and a crash after sending (trace: US-2, US-3, RR-2, RR-3, IM-2, DC-2, DC-4, DC-5)
+  Expect: The stub receives one order each time; the lookup ends in ACCEPTED; an order the stub never saw alerts support after 15 minutes and is not sent; every attempt has an audit row.
+- [TC-7] integration: The stop switch is turned on while orders are being confirmed (trace: RR-4, US-3, DC-2, DC-5)
+  Expect: Confirmations give 503 within 1 minute and nothing more is sent; lookups continue.
+- [TC-8] security: Another tenant reads and confirms an order, and sends its own tenant id in the body (trace: SR-1, US-2, DC-2)
+  Expect: 404, the body value is ignored, the stub receives nothing.
+- [TC-9] compliance: Two traders with different holdings ask for signals, and a live order is tried (trace: CR-1, CR-2, DC-1, DC-2)
+  Expect: Same signals and the same notice for both; the live order gives 403.
+- [TC-10] e2e: In Chromium with a keyboard alone, a trader connects, opens a signal, checks the total and confirms; then again with no answer from the stub (trace: US-2, US-3, NF-2, CR-1, DC-1)
+  Expect: At most 3 clicks from the signal, no serious accessibility problem, and the "Don't place this order again yet" message in the second run.
+- [TC-11] performance: 100 requests a second for 10 minutes with a stub that answers in 50 ms (trace: NF-1, DC-2)
+  Expect: 95% within 400 ms for signals and 300 ms for confirmations without the stub's time; no order sent twice.
+- [TC-12] regression: The gateway still retries reads, and no longer retries changes (trace: IM-2, DC-2)
+  Expect: A GET that times out is retried; a POST is sent once.

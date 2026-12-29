@@ -1,44 +1,73 @@
-# 02 Architecture — Alpaca US Trading Analysis Engine (`standard`)
+# 02 Architecture: Alpaca order confirmation
 
-## Editable Draw.io Sequence Diagram
-> Open directly in [draw.io / diagrams.net](https://app.diagrams.net) or VS Code Draw.io extension to edit lifelines and messages — full `<mxfile>` XML is embedded inside the PNG.
-
-![Standard Profile — Alpaca US Human-Confirmed Order Staging Sequence](../../diagrams/standard-alpaca-sequence.drawio.png)
-
-## High-level architecture (Mermaid flowchart)
-
+## Components
 ```mermaid
 flowchart LR
-    UI["DC-1: Trader Web UI<br/>(WCAG 2.1 AA confirmation dialog)"] -->|"JWT + Idempotency-Key"| GW["DC-2: Order Staging API<br/>(BOLA + Notional Cap + Idempotency)"]
-    GW --> OAuth["DC-3: Alpaca OAuth Vault<br/>(PKCE + KMS-encrypted tokens)"]
-    GW --> Audit["DC-4: Immutable Audit & Signal Store<br/>(PostgreSQL + correlation IDs)"]
-    OAuth -->|"HTTPS OAuth2<br/>(Paper / Approved Live)"| Alpaca["Alpaca Connect & Trading API"]
+    UI["DC-1 Web app<br/>signals and confirmation"] -->|"session token"| API["DC-2 Order service"]
+    UI --> Auth["DC-3 Alpaca connection"]
+    API --> DB[("DC-4 PostgreSQL<br/>orders and audit")]
+    API --> Auth
+    Auth --> KMS["Key service<br/>encrypts tokens"]
+    API -->|"HTTPS, once per order"| Alpaca["Alpaca Trading API<br/>paper"]
+    Job["DC-5 Lookup job"] --> DB
+    Job -->|"look up by client_order_id"| Alpaca
 ```
 
-## Confirmation sequence (Mermaid sequenceDiagram)
+- [DC-1] New: Confirmation dialog with symbol, quantity, limit price, total, account and the general-information notice (`web/src/components/OrderConfirmDialog.tsx`) (trace: US-2, US-3, CR-1, NF-2)
+- [DC-2] New: Order service: prepare, read and confirm, with owner check, cap, stop switch and the order states below (`services/orders/`) (trace: US-2, US-3, RR-1, RR-3, RR-4, SR-1, NF-1)
+- [DC-3] Changed: Alpaca Connect start and callback, encrypted token store, live-trading check (`services/auth/alpaca.ts`) (trace: US-1, CR-2, SR-2)
+- [DC-4] New: `orders` and `order_audit` tables; the service role may insert into the audit table but not update or delete (`services/orders/migrations/`) (trace: US-2, RR-2, RR-3)
+- [DC-5] New: Job that looks up orders left in SUBMITTING or UNKNOWN (`services/jobs/order_lookup.ts`) (trace: US-3, RR-3)
+
+## Confirming an order
+![Confirming an order, with the path for no answer](../docs/diagrams/order-confirmation.drawio.png)
+
+The picture opens in [draw.io](https://app.diagrams.net) for editing: its source is stored inside the PNG.
 
 ```mermaid
 sequenceDiagram
-    actor Trader
-    participant UI as Trader Web UI (DC-1)
-    participant API as Order Staging API (DC-2)
-    participant Vault as Alpaca OAuth Vault (DC-3)
-    participant Audit as Audit Store (DC-4)
-    participant Alpaca as Alpaca Trading API
+    actor T as Trader
+    participant API as Order service (DC-2)
+    participant DB as PostgreSQL (DC-4)
+    participant A as Alpaca
+    participant J as Lookup job (DC-5)
 
-    Trader->>UI: Review general signal & disclaimer, click Confirm
-    UI->>API: POST /api/v1/orders/{id}/confirm (JWT, Idempotency-Key)
-    API->>API: Verify JWT tenant ownership (SR-1) & notional <= cap (RR-1)
-    API->>Audit: Check Idempotency-Key; return cached order if replay
-    API->>Vault: Fetch KMS-decrypted Alpaca token (check ALPACA_LIVE_APPROVED)
-    API->>Alpaca: POST /v2/orders (limit order + client_order_id)
-    Alpaca-->>API: 200 OK (broker_order_id)
-    API->>Audit: Write immutable confirmed order audit row (RR-2)
-    API-->>UI: 200 OK (confirmed order summary)
+    T->>API: POST /api/v1/orders/{id}/confirm
+    API->>API: Owner, cap, live and stop-switch checks
+    API->>DB: STAGED to SUBMITTING, and audit row, in one transaction
+    alt Row was no longer STAGED
+        DB-->>API: 0 rows changed
+        API-->>T: Current status, nothing sent
+    else This request changed it
+        API->>A: POST /v2/orders, client_order_id = order id
+        alt Alpaca answers
+            A-->>API: Order accepted or refused
+            API->>DB: ACCEPTED or REJECTED, and audit row
+            API-->>T: 200 with status
+        else No answer in 5 seconds
+            API->>DB: UNKNOWN, and audit row
+            API-->>T: 202, checking with Alpaca
+            J->>A: Look up by client_order_id
+            J->>DB: ACCEPTED or REJECTED, or alert support after 15 minutes
+        end
+    end
 ```
 
-## Components
-- [DC-1] New: Accessible React/TypeScript order-staging confirmation dialog displaying general-research disclaimer, limit price, and notional value (`web/src/components/OrderConfirmDialog.tsx`) (trace: US-2, CR-1, NF-2)
-- [DC-2] Changed: Order staging & confirmation API enforcing JWT tenant BOLA checks, per-order notional cap, `Idempotency-Key` deduplication, and p95 latency metrics (`services/orders/confirm.ts`) (trace: US-2, RR-1, SR-1, NF-1, IM-2)
-- [DC-3] Changed: Alpaca Connect OAuth 2.0 + PKCE callback handler, KMS token vault, and `ALPACA_LIVE_APPROVED` feature gate (`services/auth/alpaca_oauth.ts`) (trace: US-1, CR-2, SR-2, IM-1)
-- [DC-4] New: Append-only PostgreSQL audit writer recording confirmed and rejected order attempts with correlation IDs (`services/audit/order_audit.ts`) (trace: RR-2, NF-1, CR-1)
+## Order states
+| From | To | When |
+|---|---|---|
+| STAGED | SUBMITTING | The trader confirms. `UPDATE ... WHERE status = 'STAGED'` lets only one request win |
+| STAGED | EXPIRED | 15 minutes after it was prepared, so an old price can't be confirmed |
+| SUBMITTING | ACCEPTED, REJECTED | Alpaca answers |
+| SUBMITTING | UNKNOWN | No answer in 5 seconds, or the job finds a row older than 1 minute, for example after a crash |
+| UNKNOWN | ACCEPTED, REJECTED | The lookup finds the order, or a person settles it |
+
+Nothing goes back to STAGED. That is what stops a second order.
+
+## Decisions
+| Decision | Why | What would change it |
+|---|---|---|
+| The database row decides who may send, not an `Idempotency-Key` header | It holds for two tabs, a retry and a crash. A key made by the browser would differ between tabs | None known |
+| `client_order_id` is our order id | Lets us look up an order with no answer. Alpaca allows up to 128 characters ([reference](https://docs.alpaca.markets/us/reference/postorder), 2026-12-29) | |
+| We don't rely on Alpaca refusing a repeated `client_order_id` | Its page calls the id unique but doesn't say what a repeat does | A documented guarantee |
+| 404 for another tenant's order | 403 would confirm that the order exists | |

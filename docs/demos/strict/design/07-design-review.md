@@ -1,13 +1,16 @@
-# 07 Design Review — Multi-Broker EU/UK/US Trading Analysis Engine (`strict`)
+# 07 Design review: multi-broker analysis
 
 Reviewed: 2026-12-29
 Profile: `strict`
-Requirements: c0fd5d84956b33fa
+Requirements: 4ac53e0cdc64d2e8
 
-## Review summary
-- [x] All 7 `strict` design files present (`01-impact.md`..`07-design-review.md`).
-- [x] Mermaid `flowchart`, `sequenceDiagram`, and `erDiagram` + editable Draw.io HLD and ERD diagrams present.
-- [x] Every `Must` requirement (`CR`, `IR`, `LR`, `RR`, `SR`, `NF`, `US`) and High/Medium `IM` mapped across `DC-1`..`DC-6`, all 7 test kinds (`TC-1`..`TC-7`), and `PH-1`..`PH-3`.
-- [x] All secrets in `04-deployment.md` enforce `Default: none`.
+| Check | Result |
+|---|---|
+| Files the profile needs | All 7, with component, sequence and data model diagrams |
+| Every Must has a test and a phase | Yes, with all 7 kinds of test |
+| Every phase can meet its exit with what is built by then | Yes |
+| Duplicate, crash and no answer | One path to SUBMITTING, then lookup only (TC-7) |
+| One customer affecting all others | The Interactive Brokers stop is shared for the IP address (TC-1) |
+| Each switch named in a rollback exists | Yes, in `04-deployment.md` |
 
 DESIGN: PASS

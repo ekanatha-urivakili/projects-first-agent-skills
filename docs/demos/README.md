@@ -1,68 +1,82 @@
-# Real-World Trading & Finance Demos (`lite`, `standard`, `strict`)
+# Trading demos: `lite`, `standard` and `strict`
 
-End-to-end worked examples of **Projects First Agent Skills** in the **finance & trading domain**, integrating **Trading 212 (UK/EU)**, **Alpaca (US)**, and **Interactive Brokers (US/UK/EU)** alongside **Jira story reviews (`req-jira-story`)**, **Confluence page drafts (`design-confluence`)**, **staged release plans (`ops-release`)**, and **editable Draw.io diagrams (`.drawio.png`)**.
+Three worked examples of what the skills write, one for each profile. New here? Read [From a Jira ticket to production](local-to-production.md), which follows one ticket through every step.
 
 <p align="center">
-  <img src="demo-trading-profiles.gif" alt="Walkthrough of lite (Trading 212), standard (Alpaca US), and strict (Multi-Broker EU/UK/US) demos" width="100%">
+  <img src="demo-trading-profiles.gif" alt="The checks run on the standard demo: requirements, design, story and staging plan pass, then the production plan is refused because its tests and sign-offs are still pending" width="100%">
 </p>
-<p align="center">
-  <em>720p walkthrough across all three profiles, Jira/Confluence/Release gates, and Draw.io diagrams — <a href="demo-trading-profiles.mp4">Watch full 720p MP4 (582 KB)</a></em>
-</p>
+<p align="center"><em>Real output from the checks. <a href="demo-trading-profiles.mp4">Watch as a video</a></em></p>
 
----
+## What is real and what is invented
+- **Real:** the files pass the kit's structure, story and staging-plan checks. Facts about brokers and laws carry a link and the date they were checked. The gate messages shown here are actual output.
+- **Invented:** the products, tickets, teams, `example.com` links, and the existing code cited in the impact files.
+- **Pending:** nothing was built. So no file claims a test result, a drill, an approval or a sign-off, and the release gate refuses each demo. Expect the same in your own project until people supply them.
 
-## Profile comparison at a glance
+This is not legal or investment advice. Read the broker's current terms and ask counsel before you build something like it.
 
-| Profile | Real-World Trading Scenario | Brokers & Jurisdiction | Requirements & Design | Jira & Confluence | Draw.io Diagram (Editable PNG) |
-| --- | --- | --- | --- | --- | --- |
-| **[`lite`](lite/)** | Personal **Trading 212 Read-Only Portfolio & Risk Watchlist** | Trading 212 Beta API (UK/EU Invest & Stocks ISA — GET-only per cl. 4.2a, cl. 6.3, cl. 7.1) | 4 req files (`8` IDs) + 4 design files (`7` items) | Jira [`T212-101`](lite/delivery/stories/T212-101.md) · [Confluence](lite/confluence/architecture-and-requirements.md) | [Lite Architecture](diagrams/lite-trading212-architecture.drawio.png) |
-| **[`standard`](standard/)** | Production SaaS **Alpaca US Trading Analysis & Human-Confirmed Order Staging Engine** | Alpaca Connect OAuth 2.0 + PKCE (US — SEC publisher's exclusion, OWASP API1 BOLA, $5k cap, idempotency) | 7 req files (`13` IDs) + 6 design files (`14` items) | Jira [`TAE-204`](standard/delivery/stories/TAE-204.md) · [Confluence](standard/confluence/architecture-and-api.md) | [Standard Sequence](diagrams/standard-alpaca-sequence.drawio.png) |
-| **[`strict`](strict/)** | Regulated Enterprise **Multi-Broker EU/UK/US Trading Analysis Engine** | Trading 212 (read-only) + Interactive Brokers (8/40 rps circuit breaker, no AI training) + Alpaca OAuth (FCA, ESMA, SEC/FINRA, GDPR EU-West, ISO 27001/42001) | All 10 req files (`17` IDs) + all 7 design files (`19` items, all 7 test kinds) | Jira [`FIN-301`](strict/delivery/stories/FIN-301.md) · [Staging](strict/delivery/releases/2027.01-staging.md) & [Prod](strict/delivery/releases/2027.01-production.md) · [Confluence](strict/confluence/enterprise-architecture-and-release.md) | [Strict HLD](diagrams/strict-multibroker-hld.drawio.png) · [Strict ERD](diagrams/strict-multibroker-erd.drawio.png) |
+## The three demos
+| | [`lite`](lite/) | [`standard`](standard/) | [`strict`](strict/) |
+|---|---|---|---|
+| Product | A read-only Trading 212 watchlist on the owner's computer | Alpaca paper orders, confirmed by the trader | Portfolio, risk, orders and AI filing summaries across brokers |
+| Who uses it | One person, their own account | Customers in the US | Customers in the UK, the EU and the US |
+| Main danger | A leaked key, or a request that trades | Sending an order twice | Data in the wrong region, or using a broker without its approval |
+| Brokers | Trading 212, two GET paths | Alpaca, live trading off | Alpaca paper on. Interactive Brokers and Trading 212 off until they agree in writing |
+| Requirements and design items | 8 and 7 | 16 and 22 | 24 and 30 |
+| Jira story | [T212-101](lite/delivery/stories/T212-101.md) | [TAE-204](standard/delivery/stories/TAE-204.md) | [FIN-301](strict/delivery/stories/FIN-301.md) |
+| Confluence draft | [Watchlist](lite/docs/confluence/watchlist.md) | [Order confirmation](standard/docs/confluence/order-confirmation.md) | [Multi-broker analysis](strict/docs/confluence/multi-broker-analysis.md) |
+| Release | [1.0.0](lite/ops/releases/1.0.0.md) | [Staging](standard/delivery/releases/2027.01-staging.md), [production](standard/delivery/releases/2027.01-production.md) | [Staging](strict/delivery/releases/2027.02-staging.md), [production](strict/delivery/releases/2027.02-production.md) |
+| Operations files | None needed | [2 files](standard/ops/) | [6 files](strict/ops/) |
 
----
+## Diagrams
+Each `.drawio.png` is a normal picture that also holds its draw.io source. Open it in [draw.io](https://app.diagrams.net) to edit it.
 
-## Editable Draw.io Diagrams
+**`lite`: components**
 
-Every `.drawio.png` below embeds the full native Draw.io `<mxfile>` XML inside its PNG `tEXt` chunk — it renders directly in GitHub Markdown and Confluence **and** opens directly in [app.diagrams.net](https://app.diagrams.net) or the VS Code Draw.io extension for editing.
+![Components of the watchlist](lite/docs/diagrams/architecture.drawio.png)
 
-### 1. `lite` — Trading 212 Read-Only Portfolio & Risk Watchlist Architecture
-![Lite Profile — Trading 212 Architecture](diagrams/lite-trading212-architecture.drawio.png)
+**`standard`: confirming an order**
 
-### 2. `standard` — Alpaca US Human-Confirmed Order Staging Sequence
-![Standard Profile — Alpaca US Sequence](diagrams/standard-alpaca-sequence.drawio.png)
+![Sequence of confirming an order](standard/docs/diagrams/order-confirmation.drawio.png)
 
-### 3. `strict` — Multi-Broker EU/UK/US Trading Analysis Engine (HLD)
-![Strict Profile — Multi-Broker HLD](diagrams/strict-multibroker-hld.drawio.png)
+**`strict`: components**
 
-### 4. `strict` — Multi-Broker EU/UK/US Data Model (ERD)
-![Strict Profile — Multi-Broker ERD](diagrams/strict-multibroker-erd.drawio.png)
+![Components of the multi-broker product](strict/docs/diagrams/architecture.drawio.png)
 
----
+**`strict`: data model**
 
-## Verified broker & regulatory references
-All broker API constraints and country rules in these demos trace directly to the repository's verified domain packs (checked 28 December 2026):
-- [domains/trading/broker-apis.md](../../domains/trading/broker-apis.md) — Trading 212 cl. 4.2a/6.3/7.1, Interactive Brokers 50/10 req/s pacing & no-AI-training FAQ, Alpaca Connect OAuth & written commercial approval.
-- [domains/trading/countries.md](../../domains/trading/countries.md) — UK FCA copy-trading & automated advice rules, EU ESMA Supervisory Briefing 35-42-1428, US SEC publisher's exclusion & FINRA market-access controls.
-- [policies/atlassian.md](../../policies/atlassian.md) — Jira and Confluence local-file workflow and HITL approval rules.
+![Data model of the multi-broker product](strict/docs/diagrams/data-model.drawio.png)
 
----
-
-## Reproducing the gate checks locally
-
-Because `requirements/confirmation.json` and `design/confirmation.json` are created only by a human via interactive TTY (`scripts/confirm_requirements.py` and `scripts/confirm_design.py`), these demo folders intentionally omit confirmation files. To test any demo end-to-end in a temporary copy:
+## Try one yourself
+Start in the root of this repository. The demo folders hold only documents, so the installer adds the scripts and skills to your copy.
 
 ```sh
-# 1. Copy one demo (lite, standard, or strict) to a scratch workspace
-cp -R docs/demos/strict /tmp/demo-strict
-
-# 2. Confirm requirements & design interactively as a human
-python3 scripts/confirm_requirements.py --profile strict   # run inside /tmp/demo-strict
-python3 scripts/confirm_design.py
-
-# 3. Verify all gates
-python3 scripts/check_requirements.py --gate
-python3 scripts/check_design.py --gate
-python3 scripts/check_delivery.py --story FIN-301
+cp -R docs/demos/standard /tmp/demo-standard
+python3 scripts/install.py --target /tmp/demo-standard
+cd /tmp/demo-standard
+python3 scripts/check_requirements.py
+python3 scripts/check_design.py
+python3 scripts/check_delivery.py --story TAE-204
 python3 scripts/check_delivery.py --release 2027.01 --to staging
-python3 scripts/check_delivery.py --release 2027.01 --to production
 ```
+
+Each check prints a line starting with `OK`. Next, read the files and confirm them yourself. An agent can't run these two:
+
+```sh
+python3 scripts/confirm_requirements.py --profile standard
+python3 scripts/confirm_design.py
+```
+
+Use the profile that matches the demo. Until you confirm, the gates assume `strict`, so for `lite` and `standard` they also list files that only `strict` needs.
+
+Last, ask the release gate. It refuses, and lists the test results and sign-offs that people still have to supply:
+
+```sh
+python3 scripts/check_release.py --gate --release 2027.01
+```
+
+For the other demos, use story `FIN-301` and release `2027.02` (`strict`), or story `T212-101` and release `1.0.0` (`lite`, which has no staging plan).
+
+## Where the facts come from
+- [Broker API terms and limits](../../domains/trading/broker-apis.md)
+- [Country rules](../../domains/trading/countries.md)
+- [Jira and Confluence access](../../policies/atlassian.md)

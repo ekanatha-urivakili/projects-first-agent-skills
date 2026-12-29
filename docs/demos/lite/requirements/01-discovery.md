@@ -1,16 +1,15 @@
-# 01 Discovery — Trading 212 Read-Only Portfolio & Risk Watchlist
+# 01 Discovery: Trading 212 watchlist
 
-**Governance profile:** `lite` (personal / internal single-owner tool)
-**Domain pack:** `domains/trading/broker-apis.md`, `domains/trading/countries.md` (checked 2026-12-28)
-**Linked Jira story:** `T212-101` (`delivery/stories/T212-101.md`)
+Profile to confirm: `lite`. A personal tool for one person on their own computer.
+Jira: T212-101
 
-## Problem & users
-A UK/EU retail investor using Trading 212 Invest and Stocks ISA accounts wants a lightweight, read-only local dashboard that computes sector concentration and unrealized drawdown from delayed Trading 212 API snapshots without risking automated trading violations or leaking API keys.
+## Problem and user
+A UK or EU investor with a Trading 212 Invest or Stocks ISA account wants to see which holdings dominate the portfolio and which are losing money, without giving any program the power to trade.
 
-## Scope & non-goals
-- **In scope:** Read-only sync of positions and cash balances from Trading 212 beta API (Invest & Stocks ISA), sector concentration calculation, drawdown threshold alert feed, local-only dashboard.
-- **Non-goals:** Automated order placement or cancellation (prohibited by Trading 212 API Terms cl. 4.2a), multi-user SaaS sharing or market-data redistribution (prohibited by cl. 6.3 and cl. 7.1), real-time tick streaming (Trading 212 beta API data is not real-time).
+## Scope
+- **In**: read positions and the account summary, work out each holding's share and unrealised loss, list the holdings past a limit the owner sets.
+- **Out**: placing or cancelling orders, other users, sectors (Q-4), live price streams.
 
 ## Business requirements
-- [BR-1] Must: Surface daily portfolio sector concentration and unrealized drawdown metrics from Trading 212 Invest and Stocks ISA accounts in under 10 seconds per manual refresh (source: product owner, Jira T212-101)
-- [BR-2] Must: Operate strictly read-only for the account owner's personal use so no Trading 212 API Terms clause (cl. 4.2a, cl. 6.3, cl. 7.1) is breached (source: Trading 212 API Terms via domains/trading/broker-apis.md checked 2026-12-28)
+- [BR-1] Must: Show each holding's share of the portfolio and its unrealised loss against cost within 10 seconds of a manual refresh (source: product owner, T212-101)
+- [BR-2] Must: Stay read-only and for the account owner only, as Trading 212 API terms cl. 4.2a, 6.3 and 7.1 require (source: https://trading212.com/legal-documentation/API-Terms_EN.pdf checked 2026-12-29)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added **three worked trading examples** in `docs/demos/`, one for each profile, and `docs/demos/local-to-production.md`, which follows one Jira ticket through local, test, staging and production. Nothing was built, so results and sign-offs stay pending and the release gate refuses the examples. `scripts/tests/test_demos.py` checks them in CI; the installer doesn't copy it.
+- Corrected the Trading 212, Interactive Brokers and Alpaca facts in `domains/trading/broker-apis.md` after reading the official pages again on 29 December 2026. **If you relied on the older version, read it again**, above all the approvals needed before other people use your app.
 - Closed six gaps in the gates. **If your project already uses the kit, read this before upgrading:**
   - CI runs the gates from the base commit (`scripts/check_changes.py`), so a pull request can't change the scripts that check it. A `confirmation.json` can't be merged together with product code.
   - Only the kit's own files skip the gates. Deployment scripts, other workflows and web pages under `docs/` now need them.

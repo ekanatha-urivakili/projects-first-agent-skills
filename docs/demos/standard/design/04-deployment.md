@@ -1,15 +1,27 @@
-# 04 Deployment — Alpaca US Trading Analysis Engine (`standard`)
+# 04 Deployment: Alpaca order confirmation
 
-## Environments & rollout
-- **Environments:** `dev` (Alpaca Paper only), `staging` (Alpaca Paper only), `production` (Paper enabled; Live gated behind `ALPACA_LIVE_APPROVED=true` after written commercial approval).
-- **CI/CD & Observability:** Structured JSON logs with `correlation_id`, Prometheus latency histograms for `NF-1`, KMS audit trail for token decryption.
+## Environments
+| | Local | Test | Staging | Production |
+|---|---|---|---|---|
+| Alpaca | Stub in the test suite; your own paper account to try it by hand | Stub | Paper, team account | Paper, customer accounts |
+| Data | Invented | Invented | Invented | Real |
+| Build | From source | Image built once from `main` | Same image | Same image |
+| Who deploys | You | Pipeline, on merge | Pipeline, after a person approves | Pipeline, after the release gate and a person |
 
-## Environment variables & secrets
+Details and access rules: `ops/environments.md`.
 
+## Variables
 | Variable | Secret | Default | Purpose |
 |---|---|---|---|
-| `ALPACA_CLIENT_ID` | no | `paper-client-placeholder` | Alpaca Connect OAuth application client ID |
-| `ALPACA_CLIENT_SECRET` | yes | `none` | Alpaca Connect OAuth client secret (injected from Vault/KMS at runtime) |
-| `TOKEN_ENCRYPTION_KMS_KEY_ID` | yes | `none` | KMS key ARN/ID used to encrypt OAuth access and refresh tokens at rest |
-| `ALPACA_LIVE_APPROVED` | no | `false` | Feature gate blocking Live Alpaca endpoints until written approval is recorded |
-| `DEFAULT_MAX_ORDER_NOTIONAL_USD` | no | `5000` | Default per-order notional cap in USD (`RR-1`) |
+| `ALPACA_CLIENT_ID` | no | none | Alpaca Connect app id, one for each environment |
+| `ALPACA_CLIENT_SECRET` | yes | none | Alpaca Connect app secret |
+| `ALPACA_LIVE_APPROVED` | no | `false` | Live trading stays refused until compliance approves (CR-2) |
+| `ORDER_CONFIRM_ENABLED` | no | `false` | Stop switch, read again every 30 seconds (RR-4) |
+| `ORDER_CAP_USD` | no | `5000` | Default cap for one order (RR-1) |
+| `TOKEN_KMS_KEY_ID` | no | none | Key that encrypts Alpaca tokens (SR-2) |
+| `DATABASE_URL` | yes | none | PostgreSQL connection |
+
+## Rollout and rollback
+- The migration only adds tables, so the previous version keeps working while both run.
+- Turn `ORDER_CONFIRM_ENABLED` on for staff, then 10% of customers, then everyone.
+- To roll back, turn the switch off, deploy the previous image, and leave the tables and the lookup job running until no order is UNKNOWN.

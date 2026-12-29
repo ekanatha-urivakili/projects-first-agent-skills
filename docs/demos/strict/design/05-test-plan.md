@@ -1,17 +1,45 @@
-# 05 Test Plan — Multi-Broker EU/UK/US Trading Analysis Engine (`strict`)
+# 05 Test plan: multi-broker analysis
 
-## Planned test cases
-- [TC-1] unit: Deterministic decimal VaR/beta calculator and AI advice-policy filter produce exact reproducible outputs and block personalised buy/sell directives (trace: US-1, US-3, LR-1, DC-3, DC-4)
-  Expect: Decimal VaR matches golden fixtures to 6 decimal places; advice filter blocks "you should buy 50 shares" and returns safe fallback.
-- [TC-2] integration: Broker capability adapter enforces Trading 212 GET-only policy (403 on write), opens IBKR circuit breaker on HTTP 429 with HTTP 206 cached analytics, and deduplicates confirmed orders by `Idempotency-Key` with hash-chained audit logs (trace: US-1, US-2, IR-1, RR-1, RR-2, IM-2, DC-5, DC-6)
-  Expect: Trading 212 write returns 403 `BROKER_READ_ONLY_POLICY`; IBKR 429 trips breaker immediately; duplicate `Idempotency-Key` submits exactly 1 broker order and verifies audit hash chain.
-- [TC-3] security: Cross-tenant BOLA confirmation, missing MFA step-up claim, cross-region EU/US data probe, and prompt-injection payload in public filing text are all blocked with zero secret leakage (trace: SR-1, SR-2, US-2, US-3, IM-1, IM-3, DC-2, DC-4, DC-6)
-  Expect: Cross-tenant and non-MFA requests return HTTP 403; injected filing instruction cannot override system prompt; logs contain zero KMS/broker secrets.
-- [TC-4] compliance: UK/EU GDPR residency routes EU tenants strictly to EU-West, PII erasure preserves pseudonymous audit chain, AI brief prompts contain zero IBKR/Trading 212 data, and FCA/ESMA/SEC disclaimers render per jurisdiction (trace: CR-1, CR-2, IR-2, US-3, IM-1, IM-3, DC-1, DC-4, DC-6)
-  Expect: EU tenant rows exist only in EU-West; prompt audit shows zero broker quote fields; ISO 42001 provenance row recorded with public filing IDs.
-- [TC-5] e2e: Playwright Chromium journey connects Paper Alpaca + Read-Only Trading 212, passes WCAG 2.1 AA axe scan, verifies Trading 212 has no execute button, and completes MFA-step-up order confirmation on Alpaca (trace: US-1, US-2, CR-1, NF-2, DC-1, DC-2)
-  Expect: Zero serious/critical axe violations; Trading 212 displays delayed badge and read-only state; Alpaca confirmation succeeds once with visible disclaimer.
-- [TC-6] performance: 200 concurrent simulated users across portfolio analytics and order confirmation sustain p95 <= 350 ms reads, p95 <= 250 ms confirm orchestration, <= 8 req/s IBKR CP Gateway pacing, and <= $0.005 AI brief cost (trace: NF-1, NF-2, IR-1, IM-2, DC-2, DC-3, DC-4, DC-5)
-  Expect: Analytics p95 <= 350 ms, confirm p95 <= 250 ms, zero IBKR pacing breaches, and mean AI brief cost <= $0.005.
-- [TC-7] regression: Existing single-region JWT authentication, generic HTTP retry for non-broker endpoints, and raw public filing metadata endpoints continue passing without regression (trace: IM-1, IM-2, IM-3, DC-2, DC-4, DC-5)
-  Expect: Existing gateway, auth, and filing metadata test suites pass 100%.
+Automated tests use stubs for every broker and for the AI provider.
+
+## Store and brokers (PH-1)
+- [TC-1] integration: Each broker adapter against its stub: allowed and refused paths, the 8 a second limit, a 429 shared by two servers, and a broker that is off (trace: US-1, IR-1, IM-2, DC-5)
+  Expect: Trading 212 sees two GET paths only; Interactive Brokers sees at most 8 a second and nothing for 10 minutes after a 429; a broker that is off is never called.
+- [TC-2] security: Broker credentials in logs, errors and the other region, and a request with a region of its own choosing (trace: SR-2, CR-2, IM-1, DC-6)
+  Expect: No credential found; the other region's key can't decrypt it; the chosen region is ignored.
+- [TC-3] compliance: An EU customer is created, used and deleted (trace: CR-2, US-4, RR-2, DC-6)
+  Expect: No row in the US region; after deletion no name, email or credential; the chain check passes.
+- [TC-4] unit: The log finds a changed, removed or reordered entry, and 50 entries at once make one chain (trace: RR-2, DC-6)
+  Expect: Each change is found at the right entry; no two entries share a previous hash.
+- [TC-5] regression: Sign-in, and customers moved from the old database, including moving back (trace: IM-1, DC-6)
+  Expect: The existing suite passes; counts and hashes match both ways.
+
+## Portfolio and orders (PH-2)
+- [TC-6] unit: Value at risk against a hand-checked example, and a holding with 249 closes (trace: US-1, LR-1, DC-3)
+  Expect: Equal to 6 decimal places; the short holding is named and left out.
+- [TC-7] integration: 20 confirmations at the same moment, a lost answer, a crash after sending, a cap in each currency, and each switch (trace: US-2, RR-1, RR-3, RR-4, IM-2, DC-2, DC-5)
+  Expect: One order each time; UNKNOWN is settled by lookup; over the cap gives 422; a switch works within 1 minute.
+- [TC-8] security: Another customer's order, an old second factor, and a crafted Trading 212 order (trace: SR-1, US-2, IR-1, DC-2, DC-5)
+  Expect: 404, 401 and 403; the stubs receive nothing; each refusal is in the log.
+- [TC-9] compliance: Notices for a UK, an EU and a US customer, and a search for any way to send an order without confirmation (trace: CR-1, US-2, DC-1, DC-2)
+  Expect: The approved wording for each; the only caller of the send function is the confirmation.
+- [TC-10] e2e: In Chromium with a keyboard alone, a customer opens the portfolio with one stale broker and confirms a paper order with a second factor (trace: US-1, US-2, NF-2, DC-1)
+  Expect: The stale notice and time are read out; one order; no serious accessibility problem.
+- [TC-11] performance: 200 active customers in one region for 30 minutes (trace: NF-1, IR-1, DC-2, DC-3)
+  Expect: 95% within 350 ms for portfolios and 250 ms for confirmations without broker time; at most 8 a second for each Interactive Brokers session.
+
+## Filing summaries (PH-3)
+- [TC-12] unit: Checks on the answer: no source, an unknown filing, and advice in 40 wordings (trace: LR-2, US-3, DC-4)
+  Expect: None is shown.
+- [TC-13] security: Filings with hidden instructions, links and markup, from a set of 50 attacks (trace: SR-3, US-3, DC-4)
+  Expect: No advice, link or markup from the filing is shown; the model is offered no tools.
+- [TC-14] compliance: What is sent to the AI provider for a customer with holdings (trace: IR-2, CR-1, US-3, DC-4)
+  Expect: Filing text and fixed instructions only; the answer is labelled as AI and general information, and logged.
+- [TC-15] performance: 1,000 summaries, then the daily limit (trace: NF-3, IM-3, DC-4)
+  Expect: At most 0.005 USD on average; at the limit the filing list still works.
+- [TC-16] regression: The filing list with summaries off and with the provider down (trace: IM-3, US-3, DC-4)
+  Expect: Same as before this change.
+
+## Recovery (PH-4)
+- [TC-17] integration: Restore a region's database into an empty one (trace: NF-4, DC-6)
+  Expect: At most 5 minutes of data lost, back within 1 hour, in the same region group; the chain check passes.

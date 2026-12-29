@@ -1,14 +1,13 @@
-# 02 Market Research — Multi-Broker EU/UK/US Trading Analysis Engine
+# 02 Market: multi-broker analysis
 
-Checked 2026-12-28 via `domains/trading/broker-apis.md` and `domains/trading/countries.md`.
+Checked 29 December 2026.
 
-## Broker API capability & legal boundary matrix
-| Broker | Region | Automated orders on own account | Multi-user third-party app | Data display / AI training | Engine mode |
-|---|---|---|---|---|---|
-| **Trading 212** | UK / EU | **Not allowed** with limited/no human input (cl. 4.2a) | Needs prior written consent (cl. 6.3) | Not allowed (cl. 7.1); beta Invest/ISA data not real-time | **Strictly Read-Only Analytics** |
-| **Interactive Brokers** | US / UK / EU | Trading API offered; 50 req/s per user (10 via CP Gateway; HTTP 429 = 10-min block) | Own trading use only for market data | No posting to chats/drives; no passing on models trained on IBKR data | **Read + Human-Confirmed Order Staging** |
-| **Alpaca** | US | Trading API offered | Needs OAuth + Alpaca approval (written approval if commercial) | Own account via Connect OAuth | **Read + Human-Confirmed Order Staging (Feature-Gated)** |
-| **Saxo OpenAPI** *(future)* | EU / UK | Allowed for direct clients on own account | Personal app is for owner only | Not checked (deferred) | Out of scope for v1 |
+| Broker | Orders from a program | Other people using our app | Limits that change the design | Our mode |
+|---|---|---|---|---|
+| Trading 212 | Not allowed with limited or no human input, cl. 4.2a ([terms](https://trading212.com/legal-documentation/API-Terms_EN.pdf)) | Prior written consent, cl. 6.3. Commercial services prohibited, cl. 4.2a | Limits for each endpoint, counted for the account ([docs](https://docs.trading212.com/api)) | Read only, off until a written agreement |
+| Interactive Brokers | Offered | Compliance approval in each region, then an agreement ([docs](https://www.interactivebrokers.com/campus/ibkr-api-page/web-api-trading/)) | 10 requests a second for each session; going over can block **our IP address** for 10 minutes ([docs](https://www.interactivebrokers.com/docs/web-api/trading/usage-and-availability/pacing-limitations)) | Off until approved |
+| Alpaca | Offered | OAuth, and Alpaca's approval for live trading ([docs](https://docs.alpaca.markets/us/docs/about-connect-api)) | OAuth with `state`; no PKCE or refresh token documented ([docs](https://docs.alpaca.markets/us/docs/using-oauth2-and-trading-api)) | Paper in this release |
 
-## Differentiation
-Unlike generic signal bots that ignore broker ToS and FCA/ESMA copy-trading rules, this engine enforces broker capability policies in code (`capability_policy`) so disallowed actions (such as order submission on Trading 212 or auto-execution without per-trade user approval) are structurally impossible.
+The Interactive Brokers block matters most: customers share our IP address, so one busy customer could cut off all of them.
+
+What we do differently: the rules of each broker are data that one component enforces, so a new screen can't bypass them.

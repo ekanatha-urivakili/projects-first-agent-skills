@@ -1,11 +1,16 @@
-# 06 Delivery Plan — Multi-Broker EU/UK/US Trading Analysis Engine (`strict`)
+# 06 Delivery plan: multi-broker analysis
 
-- [PH-1] Phase: Provision regional EU-West/US-East KMS credential vault, hash-chained audit store, and broker capability & pacing adapter (Trading 212 GET-only, IBKR circuit breaker, Alpaca OAuth) (trace: DC-5, DC-6, US-1, CR-2, IR-1, RR-2, SR-1, SR-2, IM-1, IM-2, TC-2, TC-3, TC-4, TC-7)
-  Exit: TC-2, TC-3, TC-4, TC-7 pass in JUnit XML verified by `scripts/check_evidence.py --phase PH-1`.
-  Rollback: Disable regional broker sync flags, revert `services/brokers/router.py` and `services/audit/vault_store.py`, and keep audit tables read-only.
-- [PH-2] Phase: Deliver deterministic decimal VaR/risk engine, MFA-guarded human-confirmed order API, and accessible multi-broker confirmation UI (trace: DC-1, DC-2, DC-3, US-1, US-2, CR-1, LR-1, RR-1, SR-1, NF-1, NF-2, TC-1, TC-2, TC-3, TC-5, TC-6)
-  Exit: TC-1, TC-2, TC-3, TC-5, TC-6 pass in JUnit XML verified by `scripts/check_evidence.py --phase PH-2` plus local Chromium screenshots/GIF.
-  Rollback: Flip `ORDER_CONFIRM_ENABLED=false` and `ALPACA_LIVE_APPROVED=false`, drain in-flight requests, and revert `services/gateway/order_confirm.ts`.
-- [PH-3] Phase: Deliver zero-data-retention AI research brief service with prompt-injection sanitiser, advice-policy filter, and ISO 42001 provenance logging (trace: DC-4, US-3, CR-1, CR-2, IR-2, LR-1, RR-2, SR-2, NF-2, IM-3, TC-1, TC-3, TC-4, TC-6, TC-7)
-  Exit: TC-1, TC-3, TC-4, TC-6, TC-7 pass in JUnit XML verified by `scripts/check_evidence.py --phase PH-3`.
-  Rollback: Disable `AI_BRIEF_ENABLED=false` to fall back cleanly to raw public filing metadata (`services/research/filings.ts`).
+Each phase only runs tests for parts that exist by then. The first release is made after PH-4.
+
+- [PH-1] Phase: Regional store, log, customer move and broker adapters (trace: DC-5, DC-6, US-4, CR-2, IR-1, RR-2, SR-2)
+  Exit: TC-1, TC-2, TC-3, TC-4 and TC-5 pass, checked with `python3 scripts/check_evidence.py --phase PH-1 --report test-results.xml`.
+  Rollback: Switch customers back to the old database, one flag. Possible until the old copy is deleted 30 days later.
+- [PH-2] Phase: Portfolio, risk and confirmed orders (trace: DC-1, DC-2, DC-3, US-1, US-2, CR-1, LR-1, RR-1, RR-3, RR-4, SR-1, NF-1, NF-2)
+  Exit: TC-6, TC-7, TC-8, TC-9, TC-10 and TC-11 pass, checked with `python3 scripts/check_evidence.py --phase PH-2 --report test-results.xml`.
+  Rollback: Set `ORDERS_ENABLED=false`, deploy the previous image, keep looking up UNKNOWN orders. An accepted order can't be undone here.
+- [PH-3] Phase: Filing summaries (trace: DC-4, US-3, IR-2, LR-2, SR-3, NF-3)
+  Exit: TC-12, TC-13, TC-14, TC-15 and TC-16 pass, checked with `python3 scripts/check_evidence.py --phase PH-3 --report test-results.xml`.
+  Rollback: Set `AI_SUMMARY_ENABLED=false`. The filing list keeps working.
+- [PH-4] Phase: Recovery and operations files (trace: DC-6, NF-4)
+  Exit: TC-17 passes, checked with `python3 scripts/check_evidence.py --phase PH-4 --report test-results.xml`, and `python3 scripts/check_release.py` finds nothing wrong in `ops/`.
+  Rollback: None needed: this phase adds no customer feature.

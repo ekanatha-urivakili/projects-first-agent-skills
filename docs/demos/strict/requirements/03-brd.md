@@ -1,8 +1,10 @@
-# 03 BRD — Multi-Broker EU/UK/US Trading Analysis Engine
+# 03 Business requirements: multi-broker analysis
 
-## Governance, costs & commercial gates
-- **Commercial Gate:** Paid UK/EU/US tiers require signed Alpaca Connect commercial approval, Trading 212 written consent (cl. 6.3) before multi-user onboarding, and legal sign-off on regional disclaimers.
-- **Cost Ceiling:** AI inference cost capped at <= $0.005 per generated research brief via token budget limits and response caching.
+| Who | Decides |
+|---|---|
+| VP product | Scope and customer message |
+| Chief compliance officer | Turning a broker or country on |
+| Data protection lead | Personal data, retention, deletion |
+| Finance lead | AI spending limit |
 
-## Business requirements
-- [BR-3] Must: Gate each broker adapter's live multi-user activation behind signed partner-approval records and per-region feature flags so no unapproved broker integration reaches production traffic (source: Chief Compliance Officer & Finance Lead, trace: BR-1, BR-2)
+- [BR-3] Must: Keep each broker off, for each country, until its written approval and counsel's answer to Q-6 are on file; turning one on needs the chief compliance officer (source: chief compliance officer, trace: BR-2)

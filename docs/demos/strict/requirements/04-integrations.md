@@ -1,5 +1,4 @@
-# 04 Integrations — Multi-Broker EU/UK/US Trading Analysis Engine
+# 04 Integrations: multi-broker analysis
 
-## Third-party broker & AI integration requirements
-- [IR-1] Must: Enforce per-broker legal capability policies in the broker router: Trading 212 is strictly HTTP GET read-only (Invest/ISA, delayed data badge); IBKR enforces a token-bucket rate limiter capped at 8 req/s via CP Gateway (or 40 req/s Web API) with circuit-breaker backoff on HTTP 429 to avoid 10-minute blocks; Alpaca requires OAuth PKCE and `ALPACA_LIVE_APPROVED=true` for live accounts (source: domains/trading/broker-apis.md checked 2026-12-28, trace: BR-1, BR-3)
-- [IR-2] Must: Prohibit passing Interactive Brokers or Trading 212 market data into external AI training pipelines, shared chats, or other users' workspaces; invoke the LLM summariser exclusively with zero-data-retention mode on public regulatory filings and user-independent metrics (source: IBKR Data FAQ & Trading 212 cl. 7.1 via domains/trading/broker-apis.md checked 2026-12-28, trace: BR-2, CR-2)
+- [IR-1] Must: Enforce one rule set for each broker in one place: Trading 212 allows two GET paths; Interactive Brokers gets at most 8 requests a second for each session, and a 429 stops all calls from our IP address for 10 minutes; Alpaca allows paper only while its live flag is off (source: broker documentation in requirements/02-market.md checked 2026-12-29, trace: BR-1, BR-3)
+- [IR-2] Must: Send the AI provider only the text of public filings and our fixed instructions, never broker data, holdings or anything about the customer, on a contract with no training on our input and no storage after the answer (source: Interactive Brokers data notes via domains/trading/broker-apis.md checked 2026-12-28, trace: BR-2)

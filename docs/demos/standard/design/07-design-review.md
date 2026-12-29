@@ -1,13 +1,15 @@
-# 07 Design Review — Alpaca US Trading Analysis Engine (`standard`)
+# 07 Design review: Alpaca order confirmation
 
 Reviewed: 2026-12-29
 Profile: `standard`
-Requirements: 7864d04e89fe1c0d
+Requirements: 0bd28b4b8ecb7f45
 
-## Review summary
-- [x] All `standard` design files present (`01-impact.md`, `02-architecture.md`, `04-deployment.md`, `05-test-plan.md`, `06-delivery-plan.md`, `07-design-review.md`).
-- [x] Mermaid `flowchart` and `sequenceDiagram` + editable Draw.io sequence diagram (`docs/demos/diagrams/standard-alpaca-sequence.drawio.png`) present.
-- [x] Every `Must` requirement (`CR`, `RR`, `SR`, `NF`, `US`) and High/Medium `IM` mapped to `DC`, `TC` (`unit`, `integration`, `security`, `e2e`, `regression`, `compliance`), and `PH-1`/`PH-2`.
-- [x] Environment variable table enforces `Default: none` for all secrets (`ALPACA_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KMS_KEY_ID`).
+| Check | Result |
+|---|---|
+| Files the profile needs | All present |
+| Every Must has a component, a test and a phase | Yes |
+| Every phase can meet its exit with what is built by then | Yes |
+| Duplicate, crash and no answer | One path to SUBMITTING, then lookup only (TC-6) |
+| Stop switch, and secrets without defaults | Both in `04-deployment.md` |
 
 DESIGN: PASS

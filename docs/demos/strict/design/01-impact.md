@@ -1,6 +1,7 @@
-# 01 Impact — Multi-Broker EU/UK/US Trading Analysis Engine (`strict`)
+# 01 Impact: multi-broker analysis
 
-## Existing system impact
-- [IM-1] High: Introduces regional EU-West / US-East tenant routing and KMS-encrypted broker credential vaulting across Trading 212, IBKR, and Alpaca (evidence: existing platform gateway `services/gateway/region.ts:29` routes all tenants to a single US region; GDPR EU-West residency requires regional DB and KMS isolation, trace: US-1, CR-2, SR-1, SR-2)
-- [IM-2] High: Adds broker capability policy router and IBKR token-bucket circuit breaker to prevent Trading 212 write calls and IBKR HTTP 429 10-minute blocks (evidence: existing broker client `services/brokers/http.ts:14` has generic retry logic without per-broker method allowlists or pacing buckets, trace: US-1, US-2, IR-1, RR-1, NF-1)
-- [IM-3] Medium: Adds LLM research brief pipeline with prompt-injection sanitiser, zero-data-retention client, and ISO 42001 provenance table (evidence: existing `services/research/filings.ts:51` serves raw filing metadata only; adding LLM summarisation requires OWASP LLM01 and advice-filter guardrails, trace: US-3, CR-1, IR-2, LR-1, SR-2, NF-2)
+The existing product and its files are invented for this example. In your project, open each file and cite the real line.
+
+- [IM-1] High: Customers move from one US database to a database for each region, and existing EU customers must be moved (evidence: `services/gateway/region.ts:29` sends everyone to one region, trace: US-1, CR-2, SR-2)
+- [IM-2] High: The shared HTTP client retries every request, which would send orders twice and use up the Interactive Brokers limit (evidence: `services/brokers/http.ts:14` retries three times, trace: US-1, US-2, IR-1, RR-3)
+- [IM-3] Medium: The filings page gets a new AI part that can fail or be turned off (evidence: `services/research/filings.ts:51` returns the filing list only, trace: US-3, NF-3)

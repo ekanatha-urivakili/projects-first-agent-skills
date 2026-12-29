@@ -1,4 +1,4 @@
-# 05 Logic & AI Rules — Multi-Broker EU/UK/US Trading Analysis Engine
+# 05 Logic and AI: multi-broker analysis
 
-## Deterministic analytics & AI guardrails
-- [LR-1] Must: Compute portfolio beta, sector concentration, and Value-at-Risk (VaR) deterministically with reproducible decimal arithmetic, and constrain AI research briefs to cite only public filing IDs with a post-generation policy filter rejecting personalised buy/sell directives (source: Quant Lead & ISO/IEC 42001 via policies/standards.md, trace: BR-1, CR-1, IR-2)
+- [LR-1] Must: Calculate 1-day 95% value at risk by historical simulation over the last 250 daily closes, with decimal arithmetic; leave out a holding with fewer than 250 closes and show its name and share of the portfolio next to the result (source: quant lead, trace: BR-1)
+- [LR-2] Must: Every sentence of an AI summary names the filing it comes from; a summary with an unknown filing, or with advice to buy, sell or hold, is not shown (source: chief compliance officer, CR-1, trace: BR-2, CR-1)

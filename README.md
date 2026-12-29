@@ -223,12 +223,14 @@ Choose the rigor that matches your project risk without weakening HITL or OWASP 
 
 > **Mid-sprint iteration (`--delta`):** When a confirmed requirement changes, `check_requirements.py --gate` reports the exact requirement IDs that changed (`changed: US-4; added: SR-2`), and the human can review and re-sign only the delta via `python3 scripts/confirm_requirements.py --delta`.
 
-### Worked finance & trading demos (`lite`, `standard`, `strict`)
+### Worked examples: three trading products
 
-See **[docs/demos/README.md](docs/demos/README.md)** for complete, gate-verified trading examples across all three profiles — **Trading 212 (UK/EU read-only)**, **Alpaca (US SaaS OAuth + BOLA)**, and **Multi-Broker EU/UK/US (Trading 212 + Interactive Brokers + Alpaca)** — including Jira story reviews (`T212-101`, `TAE-204`, `FIN-301`), Confluence drafts, Staging/Production release plans, editable Draw.io diagrams (`.drawio.png`), and a [720p walkthrough video](docs/demos/demo-trading-profiles.mp4).
+[docs/demos/](docs/demos/README.md) has one example for each profile: a read-only Trading 212 watchlist (`lite`), Alpaca paper orders confirmed by the trader (`standard`), and a multi-broker product for the UK, the EU and the US (`strict`). Each has its Jira story review, Confluence draft, design, release record and an editable draw.io diagram. The products are invented and nothing was built, so results and sign-offs stay "pending" and the release gate refuses them.
+
+**Start with [From a Jira ticket to production](docs/demos/local-to-production.md)**, which follows one ticket from local work through test and staging to production.
 
 <p align="center">
-  <img src="docs/demos/demo-trading-profiles.gif" alt="Trading Analysis Engine demos across lite, standard, and strict profiles" width="100%">
+  <img src="docs/demos/demo-trading-profiles.gif" alt="The checks run on the standard demo: requirements, design, story and staging plan pass, then the production plan is refused because its tests and sign-offs are still pending" width="100%">
 </p>
 
 ### How the kit handles hard cases

@@ -1,13 +1,14 @@
-# 07 Readiness Review — Multi-Broker EU/UK/US Trading Analysis Engine (`strict`)
+# 07 Readiness review: multi-broker analysis
 
 Reviewed: 2026-12-29
 Profile: `strict`
 
-## Checklist
-- [x] All 10 `strict` required files plus `open-questions.md` are present and complete.
-- [x] Zero open blocking questions (`Q-1`..`Q-3` answered with verified regulator/broker sources).
-- [x] Zero `UNVERIFIED` facts on any `Must` requirement or `AC:` line.
-- [x] Complete traceability across `BR`, `CR`, `IR`, `LR`, `RR`, `SR`, `NF`, `US` with testable `AC:` lines.
-- [x] No Major, High, or Medium findings open.
+| Check | Result |
+|---|---|
+| Files the profile needs | All 10 and `open-questions.md` |
+| Open blocking questions | None. Q-6 holds back live trading, Q-7 holds back deleting order records; both are the safe choice until counsel answers |
+| Sources | Every Must has one. Broker facts were read in the brokers' documentation on 2026-12-29 |
+| Decisions shown as decisions | Keeping data in the EU is recorded as ours, not as a GDPR rule (Q-3) |
+| Traces and acceptance criteria | Complete, with refusal, duplicate, no-answer and attack cases |
 
 GATE: PASS

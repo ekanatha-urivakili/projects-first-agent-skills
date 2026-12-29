@@ -41,6 +41,8 @@ COPY_DIRS = (
     "domains",
     "scripts",
 )
+# Tests of files that stay in this repository.
+KIT_ONLY = ("scripts/tests/test_demos.py",)
 MERGE_MD_FILES = (
     "AGENTS.md",
     "CLAUDE.md",
@@ -153,7 +155,8 @@ def install(target, source=ROOT, dry_run=False, local="stop"):
     # 1. Plan the kit directories and the CI workflow. Nothing is written yet.
     installed = read_manifest(target)
     manifest, copies, conflicts = dict(installed), [], []
-    kit_files = [f for d in COPY_DIRS if (source / d).exists() for f in _iter_files(source / d)]
+    kit_files = [f for d in COPY_DIRS if (source / d).exists() for f in _iter_files(source / d)
+                 if f.relative_to(source).as_posix() not in KIT_ONLY]
     if (source / WORKFLOW_FILE).exists():
         kit_files.append(source / WORKFLOW_FILE)
     for src_file in kit_files:
