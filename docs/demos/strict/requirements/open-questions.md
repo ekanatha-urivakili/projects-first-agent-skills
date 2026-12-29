@@ -1,0 +1,7 @@
+# Open questions — Multi-Broker EU/UK/US Trading Analysis Engine (`strict` profile)
+
+> **Demo scenario (`strict` profile):** Regulated Enterprise Multi-Broker Trading Analysis Engine supporting UK/EU (Trading 212 read-only, Interactive Brokers EU/UK) and US (Alpaca, Interactive Brokers US) under FCA, ESMA, SEC/FINRA, GDPR, and ISO 27001/42001 controls.
+
+- [Q-1] answered: Can users enable automatic signal copying across Trading 212, IBKR, or Alpaca without approving each trade? -> No. Both FCA (copy-trading guidance) and ESMA (Supervisory Briefing 35-42-1428) treat automatic copying without per-trade client action as regulated portfolio management, and Trading 212 cl. 4.2a prohibits automated order placement with limited or no human input. All execution flows require per-trade human confirmation; Trading 212 remains strictly read-only (verified 2026-12-28 via domains/trading/countries.md and broker-apis.md).
+- [Q-2] answered: May the AI research summariser fine-tune or train models on Interactive Brokers or eToro market data? -> No. Interactive Brokers Data FAQ and eToro Builders Terms prohibit redistributing or passing on models trained on broker data. The AI summariser uses zero-data-retention inference on public filings and non-broker metrics only.
+- [Q-3] answered: Which EU/UK/US data residency and audit standards apply? -> EU/UK personal data remains in EU-West (GDPR / UK GDPR) with ISO/IEC 27001 security controls and ISO/IEC 42001 AI governance logging for every generated research brief.

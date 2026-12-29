@@ -223,6 +223,14 @@ Choose the rigor that matches your project risk without weakening HITL or OWASP 
 
 > **Mid-sprint iteration (`--delta`):** When a confirmed requirement changes, `check_requirements.py --gate` reports the exact requirement IDs that changed (`changed: US-4; added: SR-2`), and the human can review and re-sign only the delta via `python3 scripts/confirm_requirements.py --delta`.
 
+### Worked finance & trading demos (`lite`, `standard`, `strict`)
+
+See **[docs/demos/README.md](docs/demos/README.md)** for complete, gate-verified trading examples across all three profiles — **Trading 212 (UK/EU read-only)**, **Alpaca (US SaaS OAuth + BOLA)**, and **Multi-Broker EU/UK/US (Trading 212 + Interactive Brokers + Alpaca)** — including Jira story reviews (`T212-101`, `TAE-204`, `FIN-301`), Confluence drafts, Staging/Production release plans, editable Draw.io diagrams (`.drawio.png`), and a [720p walkthrough video](docs/demos/demo-trading-profiles.mp4).
+
+<p align="center">
+  <img src="docs/demos/demo-trading-profiles.gif" alt="Trading Analysis Engine demos across lite, standard, and strict profiles" width="100%">
+</p>
+
 ### How the kit handles hard cases
 
 Scripts and CI check most of this. Finding a conflict, and going back to change a requirement, still depend on the agent and the person following the skills.
