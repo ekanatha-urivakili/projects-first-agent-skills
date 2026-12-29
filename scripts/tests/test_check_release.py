@@ -176,16 +176,25 @@ class CheckReleaseTests(unittest.TestCase):
         out = self.run_check()[1]
         self.assertIn("missing ops/environments.md", out)
         self.assertNotIn("missing ops/slo.md", out)
-        # lite: only evidence, rollback and an approver. The rest may stay unfilled.
+        # lite: only evidence, rollback and an approver. The rest (including Rehearsed on) may stay unfilled.
         self.confirm("lite")
         text = filled(template(TEMPLATES["releases/r1.md"]).split("\n---\n")[0])
-        self.write("releases/r1.md", text + "\n---\n" + template(
+        text_with_unfilled_rehearsed = text.replace(
+            "Rehearsed on: 2026-12-01", "Rehearsed on: <fill: YYYY-MM-DD, in staging>"
+        )
+        self.write("releases/r1.md", text_with_unfilled_rehearsed + "\n---\n" + template(
             TEMPLATES["releases/r1.md"]).split("\n---\n")[1])
         code, out = self.run_check()
         self.assertEqual(code, 0, out)
         self.assertIn("below required minimum", self.run_check("--min-profile", "standard")[1])
         self.write("releases/r1.md", text.replace("Trigger: filled", "Trigger: <fill: x>"))
         self.assertIn("'Rollback' still has a <fill", self.run_check()[1])
+        self.write("releases/r1.md", text.replace("Build: filled", "Build: UNVERIFIED"))
+        self.assertIn("'Build' has an UNVERIFIED fact", self.run_check()[1])
+        self.write("releases/r1.md", text.replace("| Alex |", "| <fill: name> |"))
+        self.assertIn("'Sign-offs' still has a <fill", self.run_check()[1])
+        self.write("releases/r1.md", text.replace(SIGNED, "| Alex | not needed | 2026-12-29 | small |"))
+        self.assertIn("is 'not needed', not accepted", self.run_check()[1])
 
     def test_needs_the_earlier_gates(self):
         (self.required / "confirmation.json").unlink()
@@ -215,7 +224,8 @@ class CheckReleaseTests(unittest.TestCase):
     def test_safety_rules_hold_without_the_gate(self):
         self.assertEqual(self.run_check(gate=False)[0], 0)
         text = template(TEMPLATES["environments.md"])
-        for name, code in (("production", 1), ("prod-eu", 1), ("pre-production", 0)):
+        for name, code in (("production", 1), ("prod-eu", 1), ("prod_eu", 1), ("prod1", 1),
+                           ("pre-production", 0), ("non_prod", 0)):
             with self.subTest(name):
                 self.write("environments.md", text.replace("| staging | synthetic |",
                                                            f"| {name} | synthetic |").replace(
@@ -237,6 +247,7 @@ class CheckReleaseTests(unittest.TestCase):
             "date under Due": ("| 2026-12-01 | open", "| soon | open"),
             "'Causes' is missing or empty": ("## Causes", "## Blame"),
             "needs one line: Severity": ("Severity: ", "Level: "),
+            "UNVERIFIED": ("filled", "UNVERIFIED"),
         }.items():
             with self.subTest(message):
                 self.assertIn(old, good)
@@ -254,6 +265,20 @@ class CheckReleaseTests(unittest.TestCase):
                      ("--gate", "--release", "r1", "--min-profile", "none")):
             with self.subTest(args):
                 self.assertEqual(self.run_check(*args, gate=False)[0], 2)
+
+    def test_release_record_rejects_not_needed_approver_and_bad_rehearsed(self):
+        self.assert_each_fails({
+            "is 'not needed', not accepted": (
+                "releases/r1.md", SIGNED, "| Alex | not needed | 2026-12-29 | small fix |",
+            ),
+            "needs one line: Rehearsed on": (
+                "releases/r1.md", "Rehearsed on: 2026-12-01",
+                "Rehearsed on: 2026-12-01\nRehearsed on: 2026-12-02",
+            ),
+            "Rehearsed on: YYYY-MM-DD": (
+                "releases/r1.md", "Rehearsed on: 2026-12-01", "Rehearsed on: 2026-12-01garbage",
+            ),
+        })
 
     def test_no_operations_folder_is_fine_until_the_gate(self):
         self.ops = self.root / "none"

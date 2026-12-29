@@ -137,7 +137,7 @@ def status(project):
     ]
     risks += [
         f"{k}: {short(items[k]['text'])} (high impact on the existing system)"
-        for k in sorted(items) if k.startswith("IM-") and items[k]["kind"] == "High"
+        for k in sorted(items, key=number) if k.startswith("IM-") and items[k]["kind"] == "High"
     ]
     cost = [
         f"{k}: {short(item['text'])}" for k, item in required.items()

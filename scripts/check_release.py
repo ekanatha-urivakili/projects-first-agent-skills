@@ -104,7 +104,7 @@ REVIEW = {
 AGENT_ACCESS = ("none", "read-only", "write")
 NOT_APPLICABLE = re.compile(r"^N/A ([^:]+): *(\S.*)?$")
 # "pre-production" and "non-prod" are other environments.
-PRODUCTION = re.compile(r"(?<!pre-)(?<!non-)\bprod(?:uction)?\b", re.I)
+PRODUCTION = re.compile(r"(?<!pre[-_])(?<!non[-_])(?<![a-z])prod(?:uction)?(?![a-z])", re.I)
 LINK = re.compile(r"https?://\S+")
 
 
@@ -229,6 +229,7 @@ def review_errors(path, required):
         errors.append(f"{path.name} must be named YYYY-MM-DD-name.md")
     if "<fill:" in path.read_text(encoding="utf-8"):
         return errors
+    errors += delivery.leftovers(path)
     text = delivery.prose_text(path)
     errors += [f"{path.name} needs one line: {name}: ..."
                for name in ("Severity", "Started", "Resolved")
@@ -243,15 +244,30 @@ def review_errors(path, required):
     return errors
 
 
+def _lite_leftovers(path, text):
+    """Check only the fields lite requires for leftover placeholders or UNVERIFIED facts."""
+    errors = []
+    for value in delivery.one_line(text, "Build"):
+        if "UNVERIFIED" in value:
+            errors.append(f"{path.name} 'Build' has an UNVERIFIED fact")
+    found = delivery.sections(path)
+    for name in (*RECORD, "Sign-offs"):
+        lines = found.get(name, [])
+        if name == "Rollback":
+            lines = [line for line in lines if not re.match(r"^Rehearsed on:", line)]
+        block = "\n".join(lines)
+        if "<fill:" in block:
+            errors.append(f"{path.name} '{name}' still has a <fill: ...> to replace")
+        if "UNVERIFIED" in block:
+            errors.append(f"{path.name} '{name}' has an UNVERIFIED fact")
+    return errors
+
+
 def record_errors(path, profile, required, today):
     """The release record of a team that doesn't use Jira."""
     full = profile != "lite"
-    errors = delivery.leftovers(path) if full else [
-        # The sections lite doesn't need may stay unfilled.
-        f"{path.name} '{name}' still has a <fill: ...> to replace"
-        for name in RECORD if "<fill:" in "\n".join(delivery.sections(path).get(name, []))
-    ]
     text = delivery.prose_text(path)
+    errors = delivery.leftovers(path) if full else _lite_leftovers(path, text)
     build = delivery.one_line(text, "Build")
     if len(build) != 1 or "<fill:" in build[0]:
         errors.append(f"{path.name} needs one line: Build: <image digest or commit>")
@@ -267,11 +283,17 @@ def record_errors(path, profile, required, today):
                for name in ("Trigger", "Steps", "Decided by")
                if len(delivery.one_line(rollback, name)) != 1]
     if full:
-        rehearsed = a_date("".join(delivery.one_line(rollback, "Rehearsed on"))[:10])
+        rehearsed_lines = delivery.one_line(rollback, "Rehearsed on")
+        match = (
+            re.match(r"^(\d{4}-\d{2}-\d{2})(?:$|[ ,;()])", rehearsed_lines[0])
+            if len(rehearsed_lines) == 1
+            else None
+        )
+        rehearsed = a_date(match[1]) if match else None
         if not rehearsed or rehearsed > today:
             errors.append(f"{path.name} 'Rollback' needs one line: Rehearsed on: YYYY-MM-DD")
         errors += requirement_errors(path, "Changes", required)
-    return errors + delivery.sign_off_errors(path, "record")
+    return errors + delivery.sign_off_errors(path, "record", allow_not_needed=False)
 
 
 def always_errors(folder, required):

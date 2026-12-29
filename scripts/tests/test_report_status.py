@@ -128,6 +128,16 @@ class ReportStatusTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("no test", self.row(out, "US-1"))
 
+    def test_status_sorts_high_impacts_numerically(self):
+        (self.root / "design/01-impact.md").write_text(
+            "- [IM-10] High: Tenth impact (evidence: src/a.py:10, trace: US-1)\n"
+            "- [IM-2] High: Second impact (evidence: src/a.py:2, trace: US-1)\n",
+            encoding="utf-8",
+        )
+        code, out = self.run_report("--status", xml=report(case("TC-1 a"), case("TC-2 b")))
+        self.assertEqual(code, 0, out)
+        self.assertLess(out.index("IM-2:"), out.index("IM-10:"))
+
     def test_bad_input_fails(self):
         self.assertEqual(self.run_report("--nope")[0], 2)
         self.assertEqual(self.run_report("--report")[0], 2)

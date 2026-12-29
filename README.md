@@ -284,7 +284,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) using standard
 | **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/) *(synced from `.agents/skills/`)*, [`.claude/settings.json`](.claude/settings.json) | `/req-start`, `/design-start` | Strongest local sandbox: `.claude/settings.json` explicitly denies both confirm scripts, edits to either `confirmation.json`, and reads of `.env*`, `*.pem`, `*.key`, `playwright/.auth/**`. |
 | **Codex** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | `$req-start`, `$design-start` | Reads canonical `.agents/skills/` directly without mirroring; relies on the TTY-only confirm scripts + CI gates for hard enforcement. |
 | **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/requirements-gate.mdc`](.cursor/rules/requirements-gate.mdc), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` / `design-start` | `requirements-gate.mdc` sets `alwaysApply: true` so gate, grounding, and self-review rules stay active in every chat/composer session. |
-| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 16 reusable `.prompt.md` workflows. |
+| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 18 reusable `.prompt.md` workflows. |
 | **Other `AGENTS.md` hosts** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` | Shares the exact same deterministic Python gates (`check_requirements.py`, `check_design.py`, `check_changes.py`, `check_evidence.py`, `check_delivery.py`) and GitHub Actions CI. |
 
 ---
@@ -313,7 +313,7 @@ python3 scripts/check_delivery.py
 python3 scripts/check_release.py
 ```
 
-What the 110 stdlib unit tests cover:
+What the 112 stdlib unit tests cover:
 - `confirm_requirements.py` and `confirm_design.py` refuse non-TTY stdin.
 - `check_requirements.py --gate` rejects missing `AC:` lines, `UNVERIFIED` facts on `Must` requirements, open `blocking:` questions, questions written in any other format, tampered files (including extra `0[1-6]*.md` files), and CLI `--profile` downgrade attempts, and prints exact added/changed/removed requirement IDs on drift.
 - `check_design.py --gate` rejects missing `Must` -> `DC`/`TC`/`PH` coverage, missing `security`/`compliance` tests, secrets with non-`none` defaults (without printing the leaked value), stale `Requirements:` fingerprints, designs changed since a person agreed, and profiles below `--min-profile`.
