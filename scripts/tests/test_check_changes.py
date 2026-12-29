@@ -12,6 +12,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import check_changes as cc
+import install as installer
 
 KIT, DESIGN, PRODUCT = "kit", "design", "product"
 
@@ -61,6 +62,8 @@ class ClassifyTests(unittest.TestCase):
     def test_every_shipped_script_is_listed(self):
         for path in SCRIPTS_DIR.rglob("*.py"):
             name = "scripts/" + path.relative_to(SCRIPTS_DIR).as_posix()
+            if name in installer.KIT_ONLY:
+                continue
             with self.subTest(name):
                 self.assertEqual(cc.classify(name), KIT)
 
