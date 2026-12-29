@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+Nothing yet.
+
+## [1.4.1](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/tag/v1.4.1) — 2026-12-29
+
 - Added **three worked trading examples** in `docs/demos/`, one for each profile, and `docs/demos/local-to-production.md`, which follows one Jira ticket through local, test, staging and production. Nothing was built, so results and sign-offs stay pending and the release gate refuses the examples. `scripts/tests/test_demos.py` checks them in CI; the installer doesn't copy it.
 - Corrected the Trading 212, Interactive Brokers and Alpaca facts in `domains/trading/broker-apis.md` after reading the official pages again on 29 December 2026. **If you relied on the older version, read it again**, above all the approvals needed before other people use your app.
+
+## [1.4.0](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/tag/v1.4.0) — 2026-12-29
+
 - Closed six gaps in the gates. **If your project already uses the kit, read this before upgrading:**
   - CI runs the gates from the base commit (`scripts/check_changes.py`), so a pull request can't change the scripts that check it. A `confirmation.json` can't be merged together with product code.
   - Only the kit's own files skip the gates. Deployment scripts, other workflows and web pages under `docs/` now need them.
@@ -27,11 +34,17 @@
   - `ops-release` plans test, staging and production: configuration, deployment, support notice, escalation, regression and edge cases, known issues with Jira keys, and sign-offs.
   - `policies/atlassian.md` (access and approval rules) and `policies/identity-api.md` (contract, rules and tests for account APIs).
   - `scripts/check_delivery.py` with unit tests, run in CI. It fails a story marked READY with an open gap, and a production plan with a missing sign-off, a different build or a ticket that skipped staging.
+
+## [1.3.0](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/tag/v1.3.0) — 2026-12-29
+
 - Added **tiered governance profiles** (`lite`, `standard`, `strict`) to `scripts/check_requirements.py`, `scripts/confirm_requirements.py`, and `scripts/check_design.py`:
   - The human locks the chosen profile in `requirements/confirmation.json` via `--profile`; CLI flags cannot override or downgrade a confirmed profile, and CI can enforce a minimum tier with `--min-profile`.
   - Added per-ID normalized SHA-256 hashes (`items`) to `confirmation.json`, ID-level drift reporting on `check_requirements.py --gate`, and `confirm_requirements.py --delta` for fast mid-sprint re-confirmation.
 - Added zero-dependency safe installer `scripts/install.py` (`--target`, `--dry-run`) with unit tests (`scripts/tests/test_install.py`) that merges `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` via sentinel markers and deep-merges `.claude/settings.json` deny rules without overwriting existing `requirements/` or `design/` files.
 - Added explicit **context discipline** (progressive disclosure / lazy loading) rules to `req-start`, `design-start`, and `AGENTS.md`, synced `.claude/skills/`, and updated `README.md`, `docs/architecture.md`, and `SECURITY.md` with a 60-second before/after demo, cross-host compatibility matrix, hard-case enforcement table, prompt-injection threat model, and versioning/maintenance policy.
+
+## [1.2.0](https://github.com/ekanatha-urivakili/projects-first-agent-skills/releases/tag/v1.2.0) — 2026-12-28
+
 - Added 3 new canonical policy references and 2 new design skills (31 → 33), synced across `.agents/skills/` and `.claude/skills/`:
   - `policies/system-design.md`: All 15 core system design concepts (indexing, caching, horizontal scaling, load balancing, CDN, API gateway, rate limiting, message queues, event-driven design, replication, sharding, consistent hashing, CAP theorem, distributed transactions, fault tolerance) organized by growth tier with "when to adopt / price / when to skip / how to test", plus observability, optional RBAC/ABAC, and database design fundamentals.
   - `policies/backend-architecture.md` & `design-backend`: Backend layering, API contracts, optional RBAC, database design/indexing/migrations, caching contracts, idempotency/resilience, and observability rules.
