@@ -116,6 +116,56 @@ class InstallTests(unittest.TestCase):
             self.assertNotIn("# ours", workflow.read_text(encoding="utf-8"))
             self.assertEqual(self._run(target)[0], 0)
 
+    def test_edits_inside_the_kits_block_are_local_edits_too(self):
+        # CLAUDE.md only imports AGENTS.md, so an upgrade never rewrites it.
+        for name in ("AGENTS.md", ".github/copilot-instructions.md"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                target = pathlib.Path(tmp)
+                rules = target / name
+                rules.parent.mkdir(exist_ok=True)
+                rules.write_text("# Our rules\n", encoding="utf-8")
+                self.assertEqual(self._run(target)[0], 0)
+                original = rules.read_text(encoding="utf-8")
+                edited = original.replace(
+                    installer.END_MARKER, "Never touch production.\n" + installer.END_MARKER)
+                rules.write_text(edited, encoding="utf-8")
+
+                rc, out = self._run(target)
+                self.assertEqual(rc, 1)
+                self.assertIn(f"CONFLICT {name}", out)
+                self.assertEqual(rules.read_text(encoding="utf-8"), edited)
+
+                rc, out = self._run(target, "--keep-local")
+                self.assertEqual(rc, 0)
+                self.assertIn(f"KEEP {name}", out)
+                self.assertEqual(rules.read_text(encoding="utf-8"), edited)
+                self.assertEqual(self._run(target)[0], 1)  # still a local edit next time
+
+                self.assertEqual(self._run(target, "--overwrite-local")[0], 0)
+                text = rules.read_text(encoding="utf-8")
+                self.assertNotIn("Never touch production.", text)
+                self.assertIn("# Our rules", text)
+                self.assertEqual(self._run(target)[0], 0)
+
+    def test_untouched_old_block_is_upgraded_and_outside_edits_are_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = pathlib.Path(tmp)
+            rules = target / "AGENTS.md"
+            rules.write_text("# Our rules\n", encoding="utf-8")
+            self._run(target)
+            old = f"{installer.START_MARKER}\nold kit rules\n{installer.END_MARKER}"
+            rules.write_text(f"# Our rules\n\n{old}\n\nOurs too.\n", encoding="utf-8")
+            manifest = target / installer.MANIFEST
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data["files"]["AGENTS.md"] = installer.digest(old.encode())
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            rc, out = self._run(target)
+            self.assertEqual(rc, 0, out)
+            text = rules.read_text(encoding="utf-8")
+            self.assertNotIn("old kit rules", text)
+            self.assertIn("Ours too.", text)
+            self.assertEqual(self._run(target)[0], 0)
+
     def test_untouched_old_kit_files_are_upgraded(self):
         with tempfile.TemporaryDirectory() as tmp:
             target = pathlib.Path(tmp)

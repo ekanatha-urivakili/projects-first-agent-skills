@@ -10,6 +10,8 @@
   - A question in `open-questions.md` that isn't in the documented format fails the check, including an answered one with no `-> answer`.
   - `scripts/check_evidence.py` compares a JUnit report with the tests planned for a phase.
   - `scripts/install.py` stops when a kit file was edited locally (`--keep-local`, `--overwrite-local`). The first upgrade from v1.3.0 or older lists every kit file that changed.
+  - An edit between the kit's markers in `AGENTS.md` or `.github/copilot-instructions.md` also stops the installer. Before, an upgrade removed it without saying so, even with `--keep-local`.
+  - More badly formatted questions fail the check, such as `Q-1: ...`, `(Q-1) blocking`, `• [Q-1]` and `Blocking: ...`. A blocking question after a byte order mark or an unusual line break is no longer missed.
   - The repository variable `KIT_MIN_PROFILE` sets the lowest allowed profile without editing the workflow.
 - Corrected statements in `README.md` and `SECURITY.md` that claimed more than the scripts do.
 - Added an **optional Jira, Confluence and release track** (33 → 37 skills). Projects that don't use it are unaffected:
