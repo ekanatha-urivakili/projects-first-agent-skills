@@ -6,6 +6,17 @@ description: Start here after the requirements gate passes and before product co
 
 Run `python3 scripts/check_requirements.py --gate` first. If it fails, stop and use `req-start`: there is no design before confirmed requirements.
 
+## Context discipline
+Read only the `SKILL.md`, template, and specific `policies/` guide needed for the active step. Do not preload unused skills or policy references into context.
+
+## Governance profiles
+`check_design.py --gate` automatically reads the locked profile from `requirements/confirmation.json`:
+- `lite`: `02-architecture.md` (flowchart), `05-test-plan.md` (`unit`, `integration`, `security`), `06-delivery-plan.md`, `07-design-review.md`
+- `standard`: adds `01-impact.md` (`IM`), `04-deployment.md` (env/secrets), `sequenceDiagram`, `e2e` and `regression` tests
+- `strict` (default): all 7 files including `03-data-model.md` (`erDiagram`) and all 7 test kinds
+
+Every profile still enforces full `Must` -> `DC`/`TC`/`PH` coverage, `SR` -> `security` test, secret `Default: none` (whenever `04-deployment.md` exists), and the requirements fingerprint match.
+
 | Step | Skill | Writes in design/ | IDs |
 |---|---|---|---|
 | 1 | design-impact | 01-impact.md | IM |

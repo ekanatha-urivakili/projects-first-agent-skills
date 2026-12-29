@@ -24,8 +24,8 @@ flowchart TD
         R4["req-logic-and-ai · req-risk · req-security · req-quality<br/>05-logic.md (LR) · 05-risk.md (RR/SR) · 05-nfr.md (NF)"]
         R5["req-product<br/>06-prd.md (US + AC:)"]
         R6["req-review<br/>07-readiness-review.md → GATE: PASS"]
-        H1(["HUMAN APPROVAL #1<br/>req-confirm readback + terminal run:<br/>python3 scripts/confirm_requirements.py"])
-        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies 11 SHA-256 digests in<br/>requirements/confirmation.json"}
+        H1(["HUMAN APPROVAL #1<br/>req-confirm readback + terminal run:<br/>confirm_requirements.py [--profile | --delta]"])
+        G1{"HARD GATE 1<br/>check_requirements.py --gate<br/>Verifies locked profile, file &amp; per-ID SHA-256 digests<br/>in requirements/confirmation.json"}
 
         R1 --> R2 --> R3 --> R4 --> R5 --> R6 --> H1 --> G1
     end
@@ -38,7 +38,7 @@ flowchart TD
         D4["design-test-plan<br/>05-test-plan.md (TC across 7 test kinds)"]
         D5["design-delivery-plan<br/>06-delivery-plan.md (PH + Exit + Rollback)"]
         D6["design-review<br/>07-design-review.md → DESIGN: PASS<br/>+ Requirements: 16-char fingerprint"]
-        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Verifies Must coverage, diagrams,<br/>secrets & requirements fingerprint"}
+        G2{"HARD GATE 2<br/>check_design.py --gate<br/>Verifies profile files, Must coverage, diagrams,<br/>secrets &amp; requirements fingerprint"}
         H2(["HUMAN APPROVAL #2<br/>Human reviews diagrams, High impacts,<br/>decisions, phases & irreversible steps"])
 
         D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> G2 --> H2
@@ -58,7 +58,7 @@ flowchart TD
     end
 
     G1 -- "PASS" --> D1
-    G1 -- "FAIL / File edited" --> R6
+    G1 -- "FAIL / ID diff shown → --delta" --> R6
     H2 -- "Approved" --> E1
     H2 -- "Needs req change" --> R1
     H3 -- "Next PH phase" --> E1
@@ -83,7 +83,7 @@ A core principle of this kit is that **an AI agent can draft, check, and review,
 
 | Checkpoint | When It Fires | What the AI Agent Cannot Do | How a Human Approves | Where Approval Is Recorded | How Tampering or Drift Is Caught |
 | --- | --- | --- | --- | --- | --- |
-| **1. Requirements Confirmation** | After `requirements/07-readiness-review.md` records `GATE: PASS`, before any `design/` or product code | Cannot run `scripts/confirm_requirements.py` (requires interactive TTY and is denied in `.claude/settings.json`); cannot create or edit `requirements/confirmation.json` | Reads the one-page plain-language readback (`req-confirm`), then runs `python3 scripts/confirm_requirements.py` in their own terminal and types their name | **`requirements/confirmation.json`** — stores `confirmed_by`, ISO `date`, and SHA-256 digests of all 11 confirmed files | `scripts/check_requirements.py --gate` recomputes SHA-256 over all 11 files (`\r\n` normalized to `\n`). Any edit invalidates confirmation and fails CI |
+| **1. Requirements Confirmation** | After `requirements/07-readiness-review.md` records `GATE: PASS`, before any `design/` or product code | Cannot run `scripts/confirm_requirements.py` (requires interactive TTY and is denied in `.claude/settings.json`); cannot create or edit `requirements/confirmation.json` or downgrade its locked profile | Reads the one-page plain-language readback (`req-confirm`), then runs `python3 scripts/confirm_requirements.py [--profile lite\|standard\|strict]` (or `--delta` on later edits) in their own terminal and types their name | **`requirements/confirmation.json`** — stores `profile`, `confirmed_by`, ISO `date`, SHA-256 digests of the profile's confirmed files, and per-ID requirement hashes | `scripts/check_requirements.py --gate` recomputes file and per-ID SHA-256 hashes (`\r\n` normalized to `\n`). Any edit invalidates confirmation, reports which IDs changed, and fails CI |
 | **2. Technical Design Sign-Off** | After `design/07-design-review.md` records `DESIGN: PASS` and `check_design.py --gate` passes, before product code | Cannot bend a confirmed requirement to fit a design; cannot bypass `check_design.py --gate` | Reviews Mermaid HLD/LLD/Sequence/ERD diagrams, `High` impacts, architectural decisions, phases, and irreversible steps, then explicitly agrees | **`design/07-design-review.md`** (`DESIGN: PASS` + `Requirements: <16-char fingerprint>`) plus PR/review sign-off | `scripts/check_design.py --gate` recomputes `--fingerprint` over the 11 confirmed requirement files; any requirement change mismatches the fingerprint and fails the gate |
 | **3. High-Risk Action HITL** | Any phase (`agent-guardrails`) | Must pause before destructive/data-loss actions, auth/billing/compliance changes, new third-party APIs or AI models, external publishes, or unapproved scope/legal/money trade-offs | Gives explicit approval in chat, issue, or PR before the agent executes | Conversation decision, `requirements/open-questions.md` / updated requirement files, or PR comment | Enforced by `agent-guardrails`, `req-clarify`, `agent-self-review`, and `req-pr-review` |
 | **4. Phase & Pull Request Merge** | End of each delivery phase (`PH`) and before merging to `main` | Cannot approve or merge PRs; cannot weaken tests or disable CI checks | Reviews test results, applicable local Chromium evidence, the PR diff, and CI status before approving and merging | **GitHub Pull Request** review approval, merge commit, and GitHub Actions `check` run | [CI](../.github/workflows/requirements.yml) runs skill sync, unit tests, and format checks on every PR. The confirmation gates depend on the changed paths. |
@@ -100,16 +100,16 @@ sequenceDiagram
     participant CI as GitHub Actions (requirements.yml)
 
     Agent->>Human: Plain-language readback (req-confirm)
-    Human->>Confirm: Runs in interactive terminal (TTY) & types name
-    Confirm->>Confirm: Validates structure, GATE: PASS, no blocking Q, no UNVERIFIED Must
-    Confirm-->>Human: Writes requirements/confirmation.json (name, date, 11 SHA-256 hashes)
+    Human->>Confirm: Runs in interactive terminal (TTY) with [--profile | --delta] & types name
+    Confirm->>Confirm: Validates profile structure, GATE: PASS, no blocking Q, no UNVERIFIED Must
+    Confirm-->>Human: Writes requirements/confirmation.json (profile, name, date, file & per-ID SHA-256 hashes)
 
     Agent->>ReqGate: python3 scripts/check_requirements.py --gate
-    ReqGate-->>Agent: PASS (all 11 file digests match confirmation.json)
+    ReqGate-->>Agent: PASS (locked profile + file & per-ID digests match confirmation.json)
 
-    Note over Agent: Applies backend or frontend guidance where relevant while drafting design/01..06
+    Note over Agent: Applies backend or frontend guidance where relevant while drafting profile design files
     Agent->>DesignGate: Runs --fingerprint
-    DesignGate-->>Agent: 16-char SHA-256 fingerprint of the 11 requirement files
+    DesignGate-->>Agent: 16-char SHA-256 fingerprint of the profile's confirmed requirement files
     Agent->>Agent: Records DESIGN: PASS + Requirements: <fingerprint> in 07-design-review.md
     Agent->>DesignGate: python3 scripts/check_design.py --gate
     DesignGate-->>Agent: PASS (Must coverage, diagrams, secrets, fingerprint verified)
@@ -129,6 +129,7 @@ sequenceDiagram
 #### 1. `requirements/confirmation.json` (written only by a human via `scripts/confirm_requirements.py`)
 ```json
 {
+  "profile": "strict",
   "confirmed_by": "Ada Lovelace",
   "date": "2026-12-28",
   "files": {
@@ -143,9 +144,15 @@ sequenceDiagram
     "06-prd.md": "<sha256-hex>",
     "07-readiness-review.md": "<sha256-hex>",
     "open-questions.md": "<sha256-hex>"
+  },
+  "items": {
+    "BR-1": "<sha256-hex>",
+    "US-1": "<sha256-hex>"
   }
 }
 ```
+- `profile` locks the governance tier (`lite`, `standard`, or `strict`; defaults to `strict` if omitted in older files). Passing `--profile` to `check_requirements.py --gate` cannot override or downgrade a confirmed profile; CI can enforce a minimum tier with `--min-profile <lite|standard|strict>`.
+- `items` stores normalized SHA-256 digests per requirement ID (text + `AC:` lines) so `check_requirements.py --gate` reports the exact IDs that changed and `confirm_requirements.py --delta` lets the human review and re-sign only the delta.
 
 #### 2. `design/07-design-review.md` verdict lines (checked by `scripts/check_design.py --gate`)
 ```markdown
@@ -191,15 +198,15 @@ flowchart LR
 ```
 
 ### What `scripts/check_design.py --gate` Enforces Automatically
-1. **Requirements gate passes first** (all 11 requirement files confirmed and unchanged).
-2. **All 7 design files exist** (`01-impact.md` through `07-design-review.md`) with zero `<fill: ...>` placeholders and zero `UNVERIFIED` claims.
-3. **Complete `Must` coverage**:
+1. **Requirements gate passes first** (all files for the locked profile confirmed and unchanged; respects `--min-profile` if set).
+2. **Required design files for the active profile exist** (`lite`: 4 files, `standard`: 6 files, `strict`: all 7 files `01-impact.md`..`07-design-review.md`) with zero `<fill: ...>` placeholders and zero `UNVERIFIED` claims.
+3. **Complete `Must` coverage** (all profiles):
    - Every non-`BR` `Must` requirement is delivered by at least one `PH` phase and covered by at least one `TC` test case.
    - Every `US` `Must` is served by at least one `DC` component.
    - Every `SR` `Must` has a `security` test; every `CR` `Must` has a `compliance` test.
-4. **No orphaned work**: every `DC` belongs to a `PH`; every `TC` is run at a `PH` exit; every `High` or `Medium` `IM` side effect has a `TC`.
-5. **Required diagrams & tables**: Mermaid `flowchart` in `02-architecture.md`, `sequenceDiagram` in `02-architecture.md` (or `N/A sequence:`), `erDiagram` in `03-data-model.md` (or `N/A erd:`), and an environment variable table in `04-deployment.md` (or `N/A env:`) where every row marked `Secret: yes` has `Default: none`.
-6. **All 7 test kinds accounted for**: `unit`, `integration`, `e2e`, `regression`, `performance`, `security`, `compliance` (each either present as a `TC` or explicitly justified with `N/A <kind>: <reason>`).
+4. **No orphaned work** (all profiles): every `DC` belongs to a `PH`; every `TC` is run at a `PH` exit; every `High` or `Medium` `IM` side effect (when present) has a `TC`.
+5. **Required diagrams & tables**: Mermaid `flowchart` in `02-architecture.md` (all profiles); `sequenceDiagram` and `04-deployment.md` variable table (`standard` & `strict`); `erDiagram` in `03-data-model.md` (`strict`). Whenever `04-deployment.md` exists, every row marked `Secret: yes` must have `Default: none` in all profiles.
+6. **Required test kinds accounted for**: `lite` (`unit`, `integration`, `security`), `standard` (`+ e2e`, `regression`), `strict` (all 7 kinds including `performance`, `compliance`)—each either present as a `TC` or explicitly justified with `N/A <kind>: <reason>`.
 7. **Freshness**: `07-design-review.md` has `DESIGN: PASS` and a `Requirements:` fingerprint matching the current confirmed requirements.
 
 ---
@@ -212,7 +219,7 @@ The kit does not rely on prompts alone—it layers four independent controls:
 | --- | --- | --- |
 | **1. Cross-Tool Instructions** | `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/requirements-gate.mdc`, `.github/copilot-instructions.md`, `.github/instructions/*.md`, `.github/prompts/*.md` | Keeps Claude Code, Codex, Cursor, Copilot, and other agents aligned on the same rules and canonical skills in `.agents/skills/` |
 | **2. Tool Permission Deny Rules** | `.claude/settings.json` | Explicitly denies Claude Code from reading `.env`, `.env.*`, `**/*.pem`, `**/*.key`, `playwright/.auth/**`, editing `/requirements/confirmation.json`, or executing `scripts/confirm_requirements.py` |
-| **3. Local Zero-Dependency Scripts** | `scripts/confirm_requirements.py`, `scripts/check_requirements.py`, `scripts/check_design.py`, `scripts/sync_skills.py`, `scripts/make_gifs.py` | Enforces interactive TTY confirmation, SHA-256 tamper detection, design coverage, fingerprint binding, and `.agents/skills/` ↔ `.claude/skills/` parity using Python 3 stdlib only |
+| **3. Local Zero-Dependency Scripts** | `scripts/confirm_requirements.py`, `scripts/check_requirements.py`, `scripts/check_design.py`, `scripts/install.py`, `scripts/sync_skills.py`, `scripts/make_gifs.py` | Enforces interactive TTY confirmation, locked governance profiles, SHA-256 file & per-ID tamper detection, `--delta` re-confirmation, design coverage, fingerprint binding, safe idempotent repo installation, and `.agents/skills/` ↔ `.claude/skills/` parity using Python 3 stdlib only |
 | **4. CI & Branch Protection** | `.github/workflows/requirements.yml` | Runs skill sync, unit tests, and format checks on every PR and push to `main`; enforces `check_requirements.py --gate` on PRs touching `design/` or product paths, and `check_design.py --gate` on PRs touching product paths when `design/` exists or is deleted |
 
 ---

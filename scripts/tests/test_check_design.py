@@ -297,6 +297,88 @@ class CheckDesignTests(unittest.TestCase):
         self.assertIn("04-deployment.md:3  is a secret, so Default must be none", problems)
         self.assertNotIn("leaked-value", "\n".join(problems))
 
+    def test_lite_profile_design_gate_and_min_profile_enforcement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            req_dir = pathlib.Path(tmp) / "requirements"
+            des_dir = pathlib.Path(tmp) / "design"
+            req_dir.mkdir()
+            des_dir.mkdir()
+            req_files = {
+                "01-discovery.md": (
+                    "# Discovery\n"
+                    "- [BR-1] Must: Cut manual triage time by 50% (source: owner)\n"
+                ),
+                "05-risk.md": (
+                    "# Risk\n"
+                    "- [RR-1] Must: Confirm before deleting records (source: owner, trace: BR-1)\n"
+                    "- [SR-1] Must: Enforce RBAC on delete endpoint (source: OWASP, trace: RR-1)\n"
+                ),
+                "06-prd.md": (
+                    "# PRD\n"
+                    "- [US-1] Must: Delete obsolete records (source: owner, trace: BR-1)\n"
+                    "  AC: Given an obsolete record, when confirmed, then it is removed.\n"
+                ),
+                "07-readiness-review.md": "# Review\n\nGATE: PASS\n",
+                "open-questions.md": "# Open questions\n",
+            }
+            for name, content in req_files.items():
+                (req_dir / name).write_text(content, encoding="utf-8")
+            items, _ = cr.structure(req_dir)
+            (req_dir / "confirmation.json").write_text(
+                json.dumps(
+                    {
+                        "profile": "lite",
+                        "confirmed_by": "Ada",
+                        "date": "2026-12-28",
+                        "files": {
+                            n: cr.digest(req_dir / n)
+                            for n in cr.confirmed_files("lite")
+                        },
+                        "items": cr.item_digests(items),
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (des_dir / "02-architecture.md").write_text(
+                "# Architecture\n"
+                "```mermaid\nflowchart LR\n  ui --> api\n```\n"
+                "- [DC-1] New: Delete service (trace: US-1, RR-1, SR-1)\n",
+                encoding="utf-8",
+            )
+            (des_dir / "05-test-plan.md").write_text(
+                "# Test plan\n"
+                "- [TC-1] unit: Delete service requires confirm flag (trace: US-1, RR-1)\n"
+                "  Expect: Returns 400 when confirm is false.\n"
+                "- [TC-2] integration: Delete endpoint persists removal (trace: US-1)\n"
+                "  Expect: Record is absent on subsequent GET.\n"
+                "- [TC-3] security: Non-admin user is denied delete (trace: SR-1)\n"
+                "  Expect: Returns 403 Forbidden.\n",
+                encoding="utf-8",
+            )
+            (des_dir / "06-delivery-plan.md").write_text(
+                "# Delivery plan\n"
+                "- [PH-1] Phase: Implement guarded delete (trace: DC-1, US-1, RR-1, SR-1, TC-1, TC-2, TC-3)\n"
+                "  Exit: TC-1, TC-2, TC-3 pass.\n"
+                "  Rollback: Revert route registration.\n",
+                encoding="utf-8",
+            )
+            fp = cd.fingerprint(req_dir)
+            (des_dir / "07-design-review.md").write_text(
+                f"Requirements: {fp}\n\nDESIGN: PASS\n", encoding="utf-8"
+            )
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cd.main(["--gate"], des_dir, req_dir)
+            self.assertEqual(code, 0, out.getvalue())
+
+            # --min-profile standard rejects a lite-confirmed project
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cd.main(["--gate", "--min-profile", "standard"], des_dir, req_dir)
+            self.assertEqual(code, 1)
+            self.assertIn("below required minimum 'standard'", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

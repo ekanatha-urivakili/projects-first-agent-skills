@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added **tiered governance profiles** (`lite`, `standard`, `strict`) to `scripts/check_requirements.py`, `scripts/confirm_requirements.py`, and `scripts/check_design.py`:
+  - The human locks the chosen profile in `requirements/confirmation.json` via `--profile`; CLI flags cannot override or downgrade a confirmed profile, and CI can enforce a minimum tier with `--min-profile`.
+  - Added per-ID normalized SHA-256 hashes (`items`) to `confirmation.json`, ID-level drift reporting on `check_requirements.py --gate`, and `confirm_requirements.py --delta` for fast mid-sprint re-confirmation.
+- Added zero-dependency safe installer `scripts/install.py` (`--target`, `--dry-run`) with unit tests (`scripts/tests/test_install.py`) that merges `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` via sentinel markers and deep-merges `.claude/settings.json` deny rules without overwriting existing `requirements/` or `design/` files.
+- Added explicit **context discipline** (progressive disclosure / lazy loading) rules to `req-start`, `design-start`, and `AGENTS.md`, synced `.claude/skills/`, and updated `README.md`, `docs/architecture.md`, and `SECURITY.md` with a 60-second before/after demo, cross-host compatibility matrix, hard-case enforcement table, prompt-injection threat model, and versioning/maintenance policy.
 - Added 3 new canonical policy references and 2 new design skills (31 → 33), synced across `.agents/skills/` and `.claude/skills/`:
   - `policies/system-design.md`: All 15 core system design concepts (indexing, caching, horizontal scaling, load balancing, CDN, API gateway, rate limiting, message queues, event-driven design, replication, sharding, consistent hashing, CAP theorem, distributed transactions, fault tolerance) organized by growth tier with "when to adopt / price / when to skip / how to test", plus observability, optional RBAC/ABAC, and database design fundamentals.
   - `policies/backend-architecture.md` & `design-backend`: Backend layering, API contracts, optional RBAC, database design/indexing/migrations, caching contracts, idempotency/resilience, and observability rules.

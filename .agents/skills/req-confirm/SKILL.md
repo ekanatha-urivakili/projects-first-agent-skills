@@ -13,7 +13,8 @@ description: Read the finished requirements back to a person in plain words and 
    - the biggest accepted risks, the costs, and anything still `UNVERIFIED`
 3. Ask: "Is anything here wrong or missing?" Fix it, re-run the review, and read back only what changed.
 4. When they agree, ask the person to run this in their own terminal:
-   `python3 scripts/confirm_requirements.py`
+   - First confirmation: `python3 scripts/confirm_requirements.py` (or add `--profile lite` / `--profile standard` / `--profile strict`)
+   - Re-confirming after an edit: `python3 scripts/confirm_requirements.py --delta` (shows only the changed files and added/changed/removed requirement IDs)
 5. Never run it for them, type a name for them, or write `confirmation.json`. "Looks good" in chat is not the confirmation.
-6. Check with `python3 scripts/check_requirements.py --gate`. Any later edit to a confirmed file needs a new confirmation.
+6. Check with `python3 scripts/check_requirements.py --gate`. Any later edit to a confirmed file invalidates the hash, reports which requirement IDs changed, and needs a new confirmation (`--delta` or full).
    When it passes, go on with `design-start`. If `design/` already exists, use `design-review` to see what the change affects.
