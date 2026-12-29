@@ -17,6 +17,7 @@ Use the [issue templates](https://github.com/ekanatha-urivakili/projects-first-a
    python3 scripts/check_requirements.py
    python3 scripts/check_design.py
    python3 scripts/check_delivery.py
+   python3 scripts/check_release.py
    git diff --check
    ```
 

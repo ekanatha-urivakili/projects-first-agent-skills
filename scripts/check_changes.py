@@ -24,11 +24,13 @@ SCRIPTS = (
     "check_delivery",
     "check_design",
     "check_evidence",
+    "check_release",
     "check_requirements",
     "confirm_design",
     "confirm_requirements",
     "install",
     "make_gifs",
+    "report_status",
     "sync_skills",
 )
 KIT_FILES = {
@@ -62,7 +64,7 @@ KIT_PATTERNS = re.compile(
     r"|\.github/(?:instructions|prompts)/.+\.md"
     r"|\.github/ISSUE_TEMPLATE/.+\.(?:md|yml)"
     r"|docs/.+\.(?:md|pdf|png|jpe?g|gif|mp4)"
-    r"|(?:policies|domains|requirements|delivery)/.+\.md",
+    r"|(?:policies|domains|requirements|delivery|ops)/.+\.md",
     re.S,
 )
 DESIGN_FILES = re.compile(r"design/(?:.+\.md|confirmation\.json)", re.S)

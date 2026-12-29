@@ -106,6 +106,8 @@ ROLES = {
         "Support",
         "Delivery manager",
     ),
+    # A release record without Jira (check_release.py).
+    "record": ("Release approver",),
 }
 # These need real rows: "None: reason" is not enough.
 NEVER_NONE = ("Tickets", "Regression tests", "Escalation contacts", "Sign-offs")

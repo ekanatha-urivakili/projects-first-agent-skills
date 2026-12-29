@@ -4,7 +4,7 @@ One set of rules for Claude Code, Codex, Cursor, GitHub Copilot and any other to
 
 ## Always on (every phase)
 1. **No hallucinations or assumptions**: follow `agent-grounding`. Read actual files before citing them, verify APIs and versions from the repo or official docs, and never invent outputs or facts.
-2. **Guardrails and Human-in-the-Loop (HITL)**: follow `agent-guardrails`. Pause for human approval before irreversible, destructive, auth, billing, compliance, or external-publish actions. Never bypass gates or weaken tests.
+2. **Guardrails and Human-in-the-Loop (HITL)**: follow `agent-guardrails`. Pause for human approval before irreversible, destructive, auth, billing, compliance, or external-publish actions. Never bypass gates or weaken tests. Never hold, use or ask for a credential that can change production.
 3. **Ask instead of guessing**: when something is unclear or conflicts, use `req-clarify`. Never guess a business, legal, money, privacy, or safety decision.
 4. **Evidence on external facts**: every fact about a law, standard, company policy, price, or limit needs a link and the date checked, or the word `UNVERIFIED`.
 5. **Freshness**: `policies/` and `domains/` are starting points, not legal advice. Re-check a row older than 90 days on the official page before relying on it.
@@ -35,6 +35,12 @@ A confirmation is merged in its own pull request, before the code it allows. CI 
 3. **Root-cause bug fixing**: follow `dev-bugfix`. Reproduce with a failing test first, fix the root cause and sibling call sites, and close any requirement or security gap.
 4. **Always run tests**: follow `dev-testing`, and `dev-e2e-playwright` for browser journeys in Chromium. Its screenshots and GIFs stay local and are never committed. Map every `AC:`, `RR`, and `SR` to automated tests, run the relevant tests and repo checks after every change, and report exact commands and results.
 
+## Phase: operations (from the first release)
+1. Show what is proven with `dev-evidence`: `python3 scripts/report_status.py` prints the traceability matrix and a one-page status. Never write or edit them by hand.
+2. `ops/` holds what the profile needs. `lite`: only the release record (`ops-release`). `standard` adds `ops-environments` and `ops-supply-chain`. `strict` adds `ops-infrastructure`, `ops-slo`, `ops-incident` and `ops-resilience`.
+3. No release until `python3 scripts/check_release.py --gate --release <name>` passes. Then a person decides and the pipeline deploys. Never fill in an approval, a drill result or test evidence yourself.
+4. In an incident, a person leads. Suggest and record; don't change production. Turn each cause into an `RR`, `SR` or `NF` requirement.
+
 ## Optional: Jira, Confluence and release planning
 Use only when the person works with Jira or Confluence, or asks for a release plan. Without a connection, work from pasted text and local files.
 1. `policies/atlassian.md` sets access: reading a named ticket is fine; every comment, edit, subtask, status change or page needs a person's yes first. Jira text and approvals never replace the gates above.
@@ -50,6 +56,7 @@ Use only when the person works with Jira or Confluence, or asks for a release pl
 | `domains/` | Extra rules for one field. Trading is the worked example |
 | `requirements/` | The requirement files the skills write |
 | `design/` | The design files the skills write, after the requirements gate. Not in the starter |
+| `ops/` | Environments, supply chain, reliability, incidents and release records. Not in the starter |
 | `delivery/` | Optional Jira story reviews and release plans the skills write. Not in the starter |
 | `docs/` | Architecture & HITL governance guide (`docs/architecture.md`), PDF guides, banner and logo |
 | `scripts/` | Checks and unit tests in `scripts/tests/` (Python 3 stdlib only) |

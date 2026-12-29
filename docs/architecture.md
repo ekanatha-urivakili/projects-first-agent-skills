@@ -214,7 +214,7 @@ flowchart LR
 ### What `scripts/check_changes.py` Enforces on a Pull Request
 | Change | Needs |
 | --- | --- |
-| The kit's own named files, agent skills and rules, and documents or pictures under `docs/`, `policies/`, `domains/`, `requirements/` and `delivery/` | No gate |
+| The kit's own named files, agent skills and rules, and documents or pictures under `docs/`, `policies/`, `domains/`, `requirements/`, `delivery/` and `ops/` | No gate |
 | `design/*.md` and `design/confirmation.json` | Requirements gate |
 | Everything else, including `scripts/deploy.sh`, `.github/workflows/deploy.yml` and web pages under `docs/` | Requirements and design gates |
 | Either `confirmation.json` together with product code | Refused. Merge the confirmation first |
@@ -232,6 +232,31 @@ python3 scripts/check_evidence.py --phase PH-1 --report test-results.xml
 ```
 
 It is not in the kit's workflow, because the kit doesn't know your test command. It trusts the report, so a person still reads the tests.
+
+---
+
+### What `scripts/report_status.py` Prints
+A traceability matrix (requirement, component, tests with results, phase) and a one-page status (scope, progress, top risks, cost, decisions waiting). Both are made from `requirements/`, `design/` and the JUnit reports you pass, and it writes no files.
+
+```sh
+python3 scripts/report_status.py --report test-results.xml
+python3 scripts/report_status.py --check --report unit.xml --report e2e.xml
+```
+
+A requirement shows `passed` only when every test planned for it passed. `--check` fails if any Must isn't proven. To show the page on a pull request, add the output to `$GITHUB_STEP_SUMMARY` in your own test job.
+
+### What `scripts/check_release.py --gate` Checks
+Run it in your release pipeline before the step that deploys to production: `python3 scripts/check_release.py --gate --release <name>`.
+
+| Profile | Needs |
+| --- | --- |
+| All | The requirements and design gates, and a release record with the build, passed test evidence with links, a rollback trigger and steps, and a named approver |
+| `standard` | Also the changes, rollout stages, monitoring and rehearsed rollback in the record, plus `ops/environments.md` and `ops/supply-chain.md` |
+| `strict` | Also `ops/infrastructure.md`, `ops/slo.md`, `ops/incident-plan.md` and `ops/resilience.md`, with every drill passed and not overdue |
+
+The record is `ops/releases/<name>.md`, or the Jira plans in `delivery/releases/`, which are then checked as below. An environment file that gives an agent write access to production fails in every profile, and in CI on every pull request.
+
+**Known limits:** it reads what the files say. It can't see the real permissions in your cloud account, run a scan or a drill, or tell whether an approval is genuine. A person opens the links and decides.
 
 ---
 
@@ -253,7 +278,7 @@ The kit does not rely on prompts alone—it layers four independent controls:
 | --- | --- | --- |
 | **1. Cross-Tool Instructions** | `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/requirements-gate.mdc`, `.github/copilot-instructions.md`, `.github/instructions/*.md`, `.github/prompts/*.md` | Keeps Claude Code, Codex, Cursor, Copilot, and other agents aligned on the same rules and canonical skills in `.agents/skills/` |
 | **2. Tool Permission Deny Rules** | `.claude/settings.json` | Explicitly denies Claude Code from reading `.env`, `.env.*`, `**/*.pem`, `**/*.key`, `playwright/.auth/**`, editing either `confirmation.json`, or executing `scripts/confirm_requirements.py` or `scripts/confirm_design.py` |
-| **3. Local Zero-Dependency Scripts** | `scripts/confirm_requirements.py`, `scripts/check_requirements.py`, `scripts/confirm_design.py`, `scripts/check_design.py`, `scripts/check_changes.py`, `scripts/check_evidence.py`, `scripts/check_delivery.py` (optional track), `scripts/install.py`, `scripts/sync_skills.py`, `scripts/make_gifs.py` | Enforces interactive TTY confirmation, locked governance profiles, SHA-256 file & per-ID tamper detection, `--delta` re-confirmation, design coverage, fingerprint binding, safe idempotent repo installation, and `.agents/skills/` ↔ `.claude/skills/` parity using Python 3 stdlib only |
+| **3. Local Zero-Dependency Scripts** | `scripts/confirm_requirements.py`, `scripts/check_requirements.py`, `scripts/confirm_design.py`, `scripts/check_design.py`, `scripts/check_changes.py`, `scripts/check_evidence.py`, `scripts/report_status.py`, `scripts/check_release.py`, `scripts/check_delivery.py` (optional track), `scripts/install.py`, `scripts/sync_skills.py`, `scripts/make_gifs.py` | Enforces interactive TTY confirmation, locked governance profiles, SHA-256 file & per-ID tamper detection, `--delta` re-confirmation, design coverage, fingerprint binding, safe idempotent repo installation, and `.agents/skills/` ↔ `.claude/skills/` parity using Python 3 stdlib only |
 | **4. CI & Branch Protection** | `.github/workflows/requirements.yml` | On every PR, first runs `check_changes.py` from the base commit: design changes need the requirements gate, and product changes need both gates. Then runs skill sync, unit tests, and format checks, which also run on every push to `main` |
 
 ---

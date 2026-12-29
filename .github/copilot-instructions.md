@@ -8,5 +8,6 @@ Follow `AGENTS.md` in the repository root. The canonical skills are in `.agents/
 - Engineering: follow `dev-code-reuse`, `dev-bugfix`, `dev-e2e-playwright`, and `dev-testing` (always run tests and report exact output).
 - Code review: use `req-pr-review`. Flag first: secrets, OWASP/security flaws, harmful/duplicate actions, missing limits or HITL confirmation, broken API terms or laws, side effects missing from `design/01-impact.md`, untested `AC:` lines, and unverified facts.
 - Optional Jira, Confluence and releases: follow `policies/atlassian.md`, `req-jira-story`, `design-confluence`, `dev-identity` and `ops-release`. Write to Jira or Confluence only after a person approves the exact text.
+- Evidence and operations: follow `dev-evidence`, `ops-release`, `ops-environments`, `ops-supply-chain`, `ops-infrastructure`, `ops-slo`, `ops-incident` and `ops-resilience`. No release until `python3 scripts/check_release.py --gate --release <name>` passes. Never use a credential that can change production.
 - Self-review: follow `agent-self-review` before calling work finished. Fix every Major, High and Medium issue, then review again.
 - Never run `scripts/confirm_requirements.py` or `scripts/confirm_design.py`, create or edit either `confirmation.json`, or add the `no-design-needed` label.

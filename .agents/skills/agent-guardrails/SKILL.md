@@ -22,6 +22,7 @@ Follow these guardrails on every task, in both requirements and engineering phas
 4. **Blast-radius and safe defaults**:
    - Keep edits minimal and scoped to the requested requirement or bug.
    - Prefer dry-run, read-only, or test-mode execution first.
+   - Never hold, use or ask for a credential that can change production, even with approval. A person approves and the pipeline deploys. Read-only access to production needs a person's approval.
    - Never handle or print real secrets, tokens, keys, or personal data in code, commits, logs, or chat.
 5. **Stop and escalate when blocked**:
    - If a guardrail blocks an action or requirements conflict, stop, explain the exact constraint, and ask the person how to proceed.

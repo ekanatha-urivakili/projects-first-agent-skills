@@ -13,6 +13,11 @@
   - An edit between the kit's markers in `AGENTS.md` or `.github/copilot-instructions.md` also stops the installer. Before, an upgrade removed it without saying so, even with `--keep-local`.
   - More badly formatted questions fail the check, such as `Q-1: ...`, `(Q-1) blocking`, `• [Q-1]` and `Blocking: ...`. A blocking question after a byte order mark or an unusual line break is no longer missed.
   - The repository variable `KIT_MIN_PROFILE` sets the lowest allowed profile without editing the workflow.
+- Added **evidence and operations** (37 → 44 skills):
+  - `dev-evidence` and `scripts/report_status.py` print a traceability matrix with real test results and a one-page status. `--check` fails if any Must has no passing test.
+  - `scripts/check_release.py --gate --release <name>` is a third gate, for the release pipeline. It works without Jira (`ops/releases/<name>.md`) or uses the Jira plans.
+  - What it needs grows with the profile: `lite` only the release record, `standard` also `ops-environments` and `ops-supply-chain`, `strict` also `ops-infrastructure`, `ops-slo`, `ops-incident` and `ops-resilience`. Projects that don't run it are not blocked by missing files.
+  - New always-on rule: an agent never holds a credential that can change production, even with approval. CI fails if `ops/environments.md` says otherwise.
 - Corrected statements in `README.md` and `SECURITY.md` that claimed more than the scripts do.
 - Added an **optional Jira, Confluence and release track** (33 → 37 skills). Projects that don't use it are unaffected:
   - `req-jira-story` checks a ticket for callers, endpoints, headers, bodies, status codes, roles, success and failure criteria, quality targets, OWASP, notifications, MFA and tests, and turns the answers into requirement IDs.
