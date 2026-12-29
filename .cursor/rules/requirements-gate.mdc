@@ -10,4 +10,5 @@ Follow AGENTS.md.
 - If anything is unclear, ask with `req-clarify` instead of guessing.
 - After `--gate` passes, follow `design-start`. Write product code when `python3 scripts/check_design.py --gate` passes, which needs a person's recorded agreement. Bug fixes that restore confirmed behaviour don't need a design.
 - Jira, Confluence and release planning are optional: `req-jira-story`, `design-confluence`, `dev-identity`, `ops-release`. Write to them only after a person approves the exact text.
+- No release until `python3 scripts/check_release.py --gate --release <name>` passes; a person decides and the pipeline deploys. Never use a credential that can change production. See `dev-evidence` and the `ops-*` skills.
 - When writing code, follow `dev-code-reuse`, `dev-bugfix`, `dev-e2e-playwright`, and `dev-testing` (always run tests after edits).

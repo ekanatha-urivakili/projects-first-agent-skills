@@ -21,7 +21,7 @@
 
 Most AI coding failures start with ambiguous scope, not bad syntax. Given a short prompt, an agent will confidently invent business rules, skip OWASP authorisation checks, violate third-party API terms, or bypass human review—and markdown prompt instructions alone are easy for an LLM to ignore.
 
-**Projects First Agent Skills** combines **37 modular agent skills** with **zero-dependency Python gates, interactive TTY confirmations for both requirements and design, SHA-256 tamper detection, base-commit PR gate enforcement, JUnit test-evidence checks, and GitHub Actions CI** so your agent clarifies scope, works from human-confirmed requirements (in `lite`, `standard`, or `strict` tiers) and a human-agreed design, and verifies every `Must` requirement with automated tests before merging code.
+**Projects First Agent Skills** combines **44 modular agent skills** with **zero-dependency Python gates, interactive TTY confirmations for both requirements and design, SHA-256 tamper detection, base-commit PR gate enforcement, JUnit test-evidence checks, a release gate, and GitHub Actions CI** so your agent clarifies scope, works from human-confirmed requirements (in `lite`, `standard`, or `strict` tiers) and a human-agreed design, and verifies every `Must` requirement with automated tests before merging and releasing code.
 
 ---
 
@@ -202,6 +202,15 @@ python3 scripts/check_delivery.py --release 2027.01 --to production
 
 The agent asks before every Jira or Confluence change ([access rules](policies/atlassian.md)). CI runs `scripts/check_delivery.py` on `delivery/` format and `STORY: READY` files; run `--release <name> --to staging|production` in your release pipeline if it should block a deployment. The check proves a sign-off is recorded with a date and link, not that it is genuine: open the link before the final go.
 
+### Release & operate
+
+```sh
+python3 scripts/report_status.py --report test-results.xml     # matrix and one-page status
+python3 scripts/check_release.py --gate --release 1.4          # ready for a person to decide?
+```
+
+The release gate scales with the profile. `lite` needs only test evidence, a rollback and an approver. `standard` adds environment and supply-chain rules. `strict` adds infrastructure, reliability targets, an incident plan and up-to-date drills. The check reads the files: it doesn't deploy, run scans or see your cloud permissions.
+
 ### Tiered governance profiles
 
 Choose the rigor that matches your project risk without weakening HITL or OWASP guardrails. The human locks the profile inside `requirements/confirmation.json` when running `confirm_requirements.py --profile <name>`—an agent cannot downgrade it via CLI flags, and CI can enforce a minimum tier with `--min-profile` (or the `KIT_MIN_PROFILE` repository variable).
@@ -275,7 +284,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) using standard
 | **Claude Code** | [CLAUDE.md](CLAUDE.md), [`.claude/skills/`](.claude/skills/) *(synced from `.agents/skills/`)*, [`.claude/settings.json`](.claude/settings.json) | `/req-start`, `/design-start` | Strongest local sandbox: `.claude/settings.json` explicitly denies both confirm scripts, edits to either `confirmation.json`, and reads of `.env*`, `*.pem`, `*.key`, `playwright/.auth/**`. |
 | **Codex** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | `$req-start`, `$design-start` | Reads canonical `.agents/skills/` directly without mirroring; relies on the TTY-only confirm scripts + CI gates for hard enforcement. |
 | **Cursor** | [AGENTS.md](AGENTS.md), [`.cursor/rules/requirements-gate.mdc`](.cursor/rules/requirements-gate.mdc), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` / `design-start` | `requirements-gate.mdc` sets `alwaysApply: true` so gate, grounding, and self-review rules stay active in every chat/composer session. |
-| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 16 reusable `.prompt.md` workflows. |
+| **GitHub Copilot** | [`.github/copilot-instructions.md`](.github/copilot-instructions.md), [`.github/instructions/`](.github/instructions/), [`.github/prompts/`](.github/prompts/), [`.agents/skills/`](.agents/skills/) | Use reusable prompts (e.g. `/clarify`, `/design`, `/pr-review`) or ask for `req-start` | Supports path-scoped instructions (`requirements.instructions.md`, `design.instructions.md`) and 18 reusable `.prompt.md` workflows. |
 | **Other `AGENTS.md` hosts** | [AGENTS.md](AGENTS.md), [`.agents/skills/`](.agents/skills/) | Ask for `req-start` | Shares the exact same deterministic Python gates (`check_requirements.py`, `check_design.py`, `check_changes.py`, `check_evidence.py`, `check_delivery.py`) and GitHub Actions CI. |
 
 ---
@@ -301,20 +310,23 @@ python3 -m unittest discover -s scripts/tests -v
 python3 scripts/check_requirements.py
 python3 scripts/check_design.py
 python3 scripts/check_delivery.py
+python3 scripts/check_release.py
 ```
 
-What the 88 stdlib unit tests cover:
+What the 112 stdlib unit tests cover:
 - `confirm_requirements.py` and `confirm_design.py` refuse non-TTY stdin.
 - `check_requirements.py --gate` rejects missing `AC:` lines, `UNVERIFIED` facts on `Must` requirements, open `blocking:` questions, questions written in any other format, tampered files (including extra `0[1-6]*.md` files), and CLI `--profile` downgrade attempts, and prints exact added/changed/removed requirement IDs on drift.
 - `check_design.py --gate` rejects missing `Must` -> `DC`/`TC`/`PH` coverage, missing `security`/`compliance` tests, secrets with non-`none` defaults (without printing the leaked value), stale `Requirements:` fingerprints, designs changed since a person agreed, and profiles below `--min-profile`.
 - `check_changes.py` sends deployment scripts and other workflows through both gates, and rejects product code that arrives with its own confirmation.
 - `check_evidence.py` rejects a phase with a planned test that failed, was skipped or never ran.
+- `report_status.py` never shows a requirement as passed while one of its tests failed, was skipped or never ran.
+- `check_release.py` rejects a release with missing test evidence, rollback or approval, an overdue drill, or an agent with write access to production.
 - `check_delivery.py` rejects a READY story with an open gap or incomplete API table, and a production plan with a missing sign-off, a different build, unfinished staging tests, or a ticket that skipped staging.
 - `install.py` changes nothing when a kit file was edited locally, preserves existing `AGENTS.md` and `.claude/settings.json` rules idempotently and refuses to overwrite invalid JSON or install inside the kit repo itself.
 
 ---
 
-## Skills catalog (37 skills)
+## Skills catalog (44 skills)
 
 All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirrored to [`.claude/skills/`](.claude/skills/) via `python3 scripts/sync_skills.py`.
 
@@ -367,13 +379,24 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [`dev-e2e-playwright`](.agents/skills/dev-e2e-playwright/SKILL.md) | Chromium journeys tagged with `TC` and `US` ids, local screenshots and GIFs (`e2e-evidence/`, gitignored), refusals, accessibility scans, safe sign-in state |
 | [`req-pr-review`](.agents/skills/req-pr-review/SKILL.md) | Severity-ordered PR review (`Major / High / Medium / Low`) for secrets, OWASP flaws, harmful actions, terms/law, design and impact, tests, and reuse |
 
-### Optional: Jira, Confluence & release planning
+### Evidence & operations
+| Skill | Output / focus |
+| --- | --- |
+| [`dev-evidence`](.agents/skills/dev-evidence/SKILL.md) | Generated traceability matrix with real test results, and a one-page status for stakeholders |
+| [`ops-release`](.agents/skills/ops-release/SKILL.md) | `ops/releases/<name>.md` — build, test evidence, rollout, rollback and approver. With Jira: test, staging and production plans in `delivery/releases/` |
+| [`ops-environments`](.agents/skills/ops-environments/SKILL.md) | `ops/environments.md` — data, access and credentials for each environment, promotion, drift |
+| [`ops-supply-chain`](.agents/skills/ops-supply-chain/SKILL.md) | `ops/supply-chain.md` — code, dependency, secret and container scans, SBOM, signed builds |
+| [`ops-infrastructure`](.agents/skills/ops-infrastructure/SKILL.md) | `ops/infrastructure.md` — plan before apply, least privilege, policy checks, cost change |
+| [`ops-slo`](.agents/skills/ops-slo/SKILL.md) | `ops/slo.md` — reliability targets, error budgets, alerts with owners and runbooks |
+| [`ops-incident`](.agents/skills/ops-incident/SKILL.md) | `ops/incident-plan.md` and `ops/incidents/` — severity, roles, blameless reviews that change requirements |
+| [`ops-resilience`](.agents/skills/ops-resilience/SKILL.md) | `ops/resilience.md` — restore drills, failover and load tests against the `NF` targets |
+
+### Optional: Jira & Confluence
 | Skill | Output / focus |
 | --- | --- |
 | [`req-jira-story`](.agents/skills/req-jira-story/SKILL.md) | `delivery/stories/<KEY>.md` — what a ticket answers and leaves out: callers, API contract, RBAC, success and failure criteria, NFRs, OWASP, emails, MFA, tests |
 | [`design-confluence`](.agents/skills/design-confluence/SKILL.md) | Publishes requirements, design and release files as Confluence pages, after approval |
 | [`dev-identity`](.agents/skills/dev-identity/SKILL.md) | Sign-up, sign-in, reset, TOTP and passkeys: unit tests, and integration tests against a real local Ory, Keycloak or OpenBao |
-| [`ops-release`](.agents/skills/ops-release/SKILL.md) | `delivery/releases/` — test, staging and production plans, validation, known issues and sign-offs |
 
 ## Policy references, domain packs & guides
 
@@ -383,14 +406,14 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), [account and sign-in APIs](policies/identity-api.md), [Jira and Confluence access](policies/atlassian.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
 | [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), [terminal demo video (MP4)](docs/demo-profiles-terminal.mp4) & [GIF](docs/demo-profiles-terminal.gif), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
-| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `confirm_design.py`, `check_changes.py`, `check_evidence.py`, `check_delivery.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
+| [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `confirm_design.py`, `check_changes.py`, `check_evidence.py`, `report_status.py`, `check_release.py`, `check_delivery.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection
 
 The [requirements workflow](.github/workflows/requirements.yml) runs on pull requests and pushes to `main`:
 1. Validates skill frontmatter and `.agents/skills/` ↔ `.claude/skills/` synchronization (`scripts/sync_skills.py --check`).
 2. Runs the script unit test suite (`python3 -m unittest discover -s scripts/tests -v`).
-3. Checks requirement formatting and traceability (`scripts/check_requirements.py`), and design and delivery files if there are any (`scripts/check_design.py`, `scripts/check_delivery.py`).
+3. Checks requirement formatting and traceability (`scripts/check_requirements.py`), and design, delivery and operations files if there are any (`scripts/check_design.py`, `scripts/check_delivery.py`, `scripts/check_release.py`).
 
 On pull requests it first runs `scripts/check_changes.py` from the base commit, before any code from the pull request:
 - Changes to `design/` need the requirements gate.
@@ -402,6 +425,7 @@ Set these up in your repository. The kit can't do it for you:
 - Put a person in `.github/CODEOWNERS` for `/.github/`, `/.claude/`, `/scripts/`, `/requirements/confirmation.json` and `/design/confirmation.json`, and require code owner approval. A pull request can edit the workflow file itself, so this review matters. If you work alone, read those changes yourself before each merge.
 - Create the `no-design-needed` label.
 - Optional: set the repository variable `KIT_MIN_PROFILE` to `standard` or `strict`. Kit upgrades don't overwrite it.
+- Run `scripts/check_release.py --gate --release <name>` in your release pipeline, before the step that deploys to production ([what it checks](docs/architecture.md#what-scriptscheck_releasepy---gate-checks)).
 - Optional: run `scripts/check_evidence.py` after your own test step ([how](docs/architecture.md#what-scriptscheck_evidencepy-checks)).
 
 A later kit upgrade that adds a new script needs both gates to pass, because your base branch doesn't know that script yet.
@@ -420,6 +444,7 @@ Contributions are welcome! Whether you are adding a new skill, a domain pack, a 
    python3 scripts/check_requirements.py
    python3 scripts/check_design.py
    python3 scripts/check_delivery.py
+   python3 scripts/check_release.py
    git diff --check
    ```
 

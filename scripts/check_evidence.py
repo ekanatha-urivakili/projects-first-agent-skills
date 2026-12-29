@@ -74,6 +74,23 @@ def manual_tests(folder):
     return manual, recorded, failed
 
 
+def outcome(key, results, manual, recorded, failed_manual):
+    """Return "passed", "failed", "no manual record" or "not run" for one planned test."""
+    outcomes = results.get(key, set())
+    if "failed" in outcomes or key in failed_manual:
+        return "failed"
+    if key in manual:
+        return "passed" if key in recorded else "no manual record"
+    return "passed" if "passed" in outcomes else "not run"
+
+
+def planned_tests(phase):
+    """Ids of the tests a PH item names in its trace or its Exit line."""
+    return {t for t in phase["traces"] if t.startswith("TC-")} | set(
+        TC_ID.findall(phase["details"].get("Exit", ""))
+    )
+
+
 def check(folder, phase, reports):
     items, _, _ = design.structure(folder, {})
     phases = {
@@ -84,8 +101,7 @@ def check(folder, phase, reports):
         return 0, [f"{phase or 'no phase'} is not in 06-delivery-plan.md"]
     planned = set()
     for item in phases.values():
-        planned |= {t for t in item["traces"] if t.startswith("TC-")}
-        planned |= set(TC_ID.findall(item["details"].get("Exit", "")))
+        planned |= planned_tests(item)
     errors, results = [], {}
     if not planned:
         errors.append(f"{phase or 'the plan'} names no test")
@@ -96,16 +112,15 @@ def check(folder, phase, reports):
             results.setdefault(key, set()).update(outcomes)
     manual, recorded, failed_manual = manual_tests(folder)
     for key in sorted(planned, key=lambda k: int(k[3:])):
-        outcomes = results.get(key, set())
-        if "failed" in outcomes or key in failed_manual:
+        state = outcome(key, results, manual, recorded, failed_manual)
+        if state == "failed":
             errors.append(f"{key} failed")
-        elif key in manual:
-            if key not in recorded:
-                errors.append(
-                    f"{key} is manual and has no passed row with date, checked by and "
-                    "evidence under 'Manual results' in 05-test-plan.md"
-                )
-        elif "passed" not in outcomes:
+        elif state == "no manual record":
+            errors.append(
+                f"{key} is manual and has no passed row with date, checked by and "
+                "evidence under 'Manual results' in 05-test-plan.md"
+            )
+        elif state == "not run":
             errors.append(f"{key} has no passing test in the reports")
     return len(planned), errors
 

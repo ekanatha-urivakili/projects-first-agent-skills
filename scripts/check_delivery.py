@@ -106,6 +106,8 @@ ROLES = {
         "Support",
         "Delivery manager",
     ),
+    # A release record without Jira (check_release.py).
+    "record": ("Release approver",),
 }
 # These need real rows: "None: reason" is not enough.
 NEVER_NONE = ("Tickets", "Regression tests", "Escalation contacts", "Sign-offs")
@@ -305,7 +307,7 @@ def plan_errors(path, stage, folder, required):
     return errors
 
 
-def sign_off_errors(path, stage):
+def sign_off_errors(path, stage, allow_not_needed=True):
     errors, rows = [], {}
     for _, row in tables(sections(path).get("Sign-offs", [])):
         role = row.get("role", "").lower()
@@ -318,10 +320,11 @@ def sign_off_errors(path, stage):
     for role in ROLES[stage]:
         if role.lower() not in rows:
             errors.append(f"{path.name} has no {role} sign-off")
+    allowed = ("accepted", "not needed") if allow_not_needed else ("accepted",)
     for row in rows.values():
         where = f"{path.name} sign-off {row.get('role')}"
         decision = row.get("decision", "").lower()
-        if decision not in ("accepted", "not needed"):
+        if decision not in allowed:
             errors.append(f"{where} is '{decision or 'empty'}', not accepted")
             continue
         if not row.get("name"):

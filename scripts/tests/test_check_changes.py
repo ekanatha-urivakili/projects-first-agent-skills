@@ -32,6 +32,7 @@ class ClassifyTests(unittest.TestCase):
             "domains/trading/README.md": KIT,
             "requirements/06-prd.md": KIT,
             "delivery/stories/ABC-1.md": KIT,
+            "ops/releases/1.0.md": KIT,
             "scripts/check_design.py": KIT,
             "scripts/tests/test_check_design.py": KIT,
             "design/02-architecture.md": DESIGN,
@@ -50,6 +51,7 @@ class ClassifyTests(unittest.TestCase):
             "policies/opa/allow.rego": PRODUCT,
             "requirements/app.py": PRODUCT,
             "delivery/run.sh": PRODUCT,
+            "ops/main.tf": PRODUCT,
             "design/tokens.ts": PRODUCT,
         }
         for path, expected in cases.items():

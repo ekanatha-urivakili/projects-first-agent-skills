@@ -1,8 +1,19 @@
 ---
 name: ops-release
-description: Optional. Plan a release after merge - test environment, staging plan and validation, then production plan with stakeholder, operations and customer success acceptance. Use for release planning, deployment instructions, known issues or go-live.
+description: Plan a release after merge - a short release record, or with Jira full staging and production plans with stakeholder, operations and customer success acceptance. Use for release planning, deployment instructions, known issues or go-live.
 ---
 # Release planning: test, staging, production
+Pick one record for each release:
+
+| Team | Record |
+|---|---|
+| No Jira, or `lite` | `ops/releases/<name>.md` from [record-template.md](record-template.md). `lite` needs only test evidence, rollback and the approver |
+| Jira | Both plans below, in `delivery/releases/` |
+
+Either way, before a person deploys to production, run `python3 scripts/check_release.py --gate --release <name>`. It checks the earlier gates, the `ops/` files the profile needs, and the record. Get the test evidence with `dev-evidence`. If a person decided that the release only restores agreed behaviour, they add `--no-design-needed`. Never add it yourself.
+
+The rest of this page is the full Jira track. Without Jira, use the same steps and leave out the tickets.
+
 Output: `delivery/releases/<name>-staging.md` and `<name>-production.md`, from [staging-template.md](staging-template.md) and [production-template.md](production-template.md). Publish them with `design-confluence` if the team uses it. This skill plans and records. A person merges, deploys and accepts.
 
 ## 1. After merge: test environment
@@ -33,7 +44,7 @@ Output: `delivery/releases/<name>-staging.md` and `<name>-production.md`, from [
 1. Same build and only tickets proven in staging.
 2. Fill the plan: rollout stages with stop numbers, rollback, monitoring, customer message, support handover.
 3. The stakeholder, operations, customer success, support and delivery manager each accept or refuse. Copy a decision only from their own approval in Jira, Confluence or the pull request, with the link. Never fill one in for them. `not needed` requires a reason from the delivery manager.
-4. Run `python3 scripts/check_delivery.py --release <name> --to production`. It checks that approvals are recorded, not that they are genuine: a person opens the links and gives the final go.
+4. Run `python3 scripts/check_delivery.py --release <name> --to production`. Then run the release gate above. They check that approvals are recorded, not that they are genuine: a person opens the links and gives the final go.
 5. Afterwards, record the result, watch the agreed time, and move unfinished work to Jira. If a stop number is reached, use the rollback and tell the escalation contacts.
 
 Don't change ticket status, send messages or publish pages without approval (`policies/atlassian.md`).
