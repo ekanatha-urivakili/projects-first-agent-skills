@@ -36,6 +36,13 @@ Suppose someone asks an AI coding agent:
 | No acceptance criteria or security threat model; bugs and OWASP BOLA flaws surface in production. | **2. Confirm (`req-review` -> `confirm_requirements.py`):** Produces traceable IDs (`BR-1`, `RR-1`, `SR-1` OWASP object auth, `US-1` + Given/When/Then `AC:`), passes `GATE: PASS`, and locks SHA-256 file + per-ID hashes in `confirmation.json` via human TTY. |
 | Agent refactors unrelated modules and skips negative security tests. | **3. Design & Build (`check_design.py --gate`):** Maps `US-1`/`SR-1` to component `DC-1`, tests `TC-1` (unit), `TC-2` (integration), `TC-3` (security 403 check), and delivery phase `PH-1` (`Exit:` + `Rollback:`) before product code starts. |
 
+<p align="center">
+  <img src="docs/demo-profiles-terminal.gif" alt="Antigravity Terminal Demo — lite, standard, and strict governance profiles plus --delta re-confirmation" width="100%">
+</p>
+<p align="center">
+  <em>Live terminal walkthrough of the invoice approval example across <code>lite</code>, <code>standard</code>, and <code>strict + --delta</code> — <a href="docs/demo-profiles-terminal.mp4">Watch full 720p MP4 (570 KB)</a></em>
+</p>
+
 ---
 
 ## The artifacts the agent produces
@@ -323,7 +330,7 @@ All canonical skills live in [`.agents/skills/`](.agents/skills/) and are mirror
 | [Architecture & governance guide](docs/architecture.md) | Deep dive on the 3-phase flow, confirmation & fingerprint handshake, `confirmation.json` schema, defense-in-depth layers, and Playwright evidence pipeline |
 | [Policy references](policies/) | Starting points for [country rules](policies/countries.md), [company APIs](policies/company-apis.md), [ISO/compliance standards](policies/standards.md), [OWASP security](policies/owasp.md) (2025 Top 10 + test ideas), [system design (15 concepts, caching, observability, RBAC, DB design)](policies/system-design.md), [backend architecture rules](policies/backend-architecture.md), and [frontend & UI design libraries](policies/frontend-ui.md) |
 | [Domain packs](domains/README.md) | Worked [trading example](domains/trading/README.md) plus starters for [payments](domains/payments.md), [health](domains/health.md), [children](domains/children.md), and [decisions about people](domains/decisions-about-people.md) |
-| [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
+| [Guides & assets](docs/) | [Architecture guide](docs/architecture.md), [terminal demo video (MP4)](docs/demo-profiles-terminal.mp4) & [GIF](docs/demo-profiles-terminal.gif), the Requirements First guide and Product Rules Handbook (PDFs), [banner](docs/banner.png), and [logo](docs/logo.png) |
 | [Scripts & tests](scripts/) | `check_requirements.py`, `confirm_requirements.py`, `check_design.py`, `install.py`, `make_gifs.py`, `sync_skills.py`, and stdlib unit tests in `scripts/tests/` |
 
 ## Continuous integration & branch protection
