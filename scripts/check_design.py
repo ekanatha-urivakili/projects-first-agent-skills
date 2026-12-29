@@ -329,13 +329,19 @@ RECORDS = ("Results", "Performance baseline", "Manual results")
 
 def agreed_digest(path):
     """Hash a design file without the rows of its result tables."""
-    kept, section = [], None
+    kept, section, fence = [], None, None
     for line in path.read_text(encoding="utf-8").splitlines():
-        heading = re.match(r"^#+ +(.+?)\s*$", line)
-        if heading:
-            section = heading.group(1)
-        if section in RECORDS and line.lstrip().startswith("|"):
+        mark = FENCE.match(line)
+        if mark and fence in (None, mark.group(1)):
+            fence = None if fence else mark.group(1)
+            kept.append(line)
             continue
+        if fence is None:
+            heading = re.match(r"^#+ +(.+?)\s*$", line)
+            if heading:
+                section = heading.group(1)
+            if section in RECORDS and line.lstrip().startswith("|"):
+                continue
         kept.append(line)
     return hashlib.sha256("\n".join(kept).encode("utf-8")).hexdigest()
 

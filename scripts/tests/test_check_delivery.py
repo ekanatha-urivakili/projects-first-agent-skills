@@ -196,6 +196,11 @@ class CheckDeliveryTests(unittest.TestCase):
         self.write("stories/ABC-123.md", STORY)
         self.release("staging")
         self.assert_fails("whose story is not READY", "--release", "r1", "--to", "staging")
+        # Multiple keys in one Tickets cell are all validated.
+        self.story()
+        self.write("stories/ABC-999.md", STORY.replace("ABC-123", "ABC-999"))
+        self.release("staging", "| ABC-123 |", "| ABC-123, ABC-999 |")
+        self.assert_fails("includes ABC-999, whose story is not READY", "--release", "r1", "--to", "staging")
 
     def test_production_passes_when_everyone_accepted(self):
         self.release("staging")
@@ -212,6 +217,8 @@ class CheckDeliveryTests(unittest.TestCase):
             "Customer success is 'pending'": (
                 f"| Customer success {accepted}", "| Customer success |  | pending |  |  |"),
             "no Operations sign-off": (f"| Operations {accepted}\n", ""),
+            "sign-off row has no role": (
+                f"| Operations {accepted}", f"| Operations {accepted}\n|  {accepted}"),
             "no link to the person's approval": ("https://example.com/approval", "yes"),
             "no YYYY-MM-DD date": ("2026-12-29", "today"),
             "has no name": ("| Alex |", "|  |"),

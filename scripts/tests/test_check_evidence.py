@@ -92,17 +92,32 @@ class CheckEvidenceTests(unittest.TestCase):
 
     def test_manual_test_needs_a_full_record(self):
         xml = report(case("TC-1"), case("TC-10"))
-        for old, new in (("| Ada |", "|  |"), ("| passed |", "| pending |"),
+        for old, new in (("| Ada |", "|  |"), ("| Ada |", "| <fill: name> |"),
+                         ("| passed |", "| pending |"),
                          ("2026-12-29", "soon"), ("https://example.com/r", ""),
+                         ("https://example.com/r", "UNVERIFIED"),
+                         ("## Manual results", "## Other results"),
                          ("| TC-2 | 2026", "| TC-9 | 2026")):
             with self.subTest(new):
                 self.write("design/05-test-plan.md", PLAN.replace(old, new))
                 self.assert_fails("TC-2 is manual", xml)
+        self.write(
+            "design/05-test-plan.md",
+            PLAN + "| TC-2 | 2026-12-30 | Ada | failed | https://example.com/fail |\n",
+        )
+        self.assert_fails("TC-2 failed", xml)
 
     def test_unreadable_or_hostile_report_fails(self):
         self.assert_fails("not a readable", "<nope")
         self.assert_fails("not a readable", '<!DOCTYPE x [<!ENTITY a "b">]>' + report(case("TC-1")))
         self.assert_fails("no tests", report())
+        utf16 = self.root / "utf16.xml"
+        utf16.write_bytes(('<!DOCTYPE x [<!ENTITY a "b">]>' + report(case("TC-1"))).encode("utf-16"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = ce.main(["--phase", "PH-2", "--report", str(utf16)], self.design)
+        self.assertEqual(code, 1, out.getvalue())
+        self.assertIn("not a readable", out.getvalue())
 
     def test_unknown_phase_and_arguments(self):
         self.assert_fails("PH-9", report(case("TC-1")), "--phase", "PH-9")

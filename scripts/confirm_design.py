@@ -8,7 +8,11 @@ import check_design as design
 import check_requirements as requirements
 
 
-def main(folder=design.FOLDER, required_folder=requirements.FOLDER):
+def main(folder=design.FOLDER, required_folder=requirements.FOLDER, argv=()):
+    args = list(argv)
+    if args:
+        print(f"unknown option: {args[0]}", file=sys.stderr)
+        return 2
     items, problems = design.gate_problems(folder, required_folder)
     if problems:
         print("Not ready to agree:\n" + "\n".join(problems))
@@ -50,4 +54,4 @@ def main(folder=design.FOLDER, required_folder=requirements.FOLDER):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(argv=sys.argv[1:]))

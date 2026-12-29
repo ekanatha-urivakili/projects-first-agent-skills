@@ -147,6 +147,14 @@ class CheckDesignTests(unittest.TestCase):
         self.assertEqual(self.run_check("--gate")[0], 0)
         plan.write_text(text + row + "Also build a payments page.\n", encoding="utf-8")
         self.assertEqual(self.run_check("--gate")[0], 1)
+        # A heading inside a fenced code block does not open a Results section.
+        arch = self.design / "02-architecture.md"
+        base_arch = arch.read_text(encoding="utf-8") + "\n```md\n## Results\n```\n| a | b |\n"
+        arch.write_text(base_arch, encoding="utf-8")
+        plan.write_text(text, encoding="utf-8")
+        self.assertEqual(agree(self.design, self.required)[0], 0)
+        arch.write_text(base_arch + "| injected | row |\n", encoding="utf-8")
+        self.assertEqual(self.run_check("--gate")[0], 1)
 
     def test_confirm_design_refuses_agents_unready_designs_and_empty_names(self):
         saved = self.design / "confirmation.json"
@@ -158,6 +166,8 @@ class CheckDesignTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Not ready", out)
         self.assertFalse(saved.exists())
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(confirm_design.main(self.design, self.required, argv=["--nope"]), 2)
 
     def test_line_rules(self):
         cases = [

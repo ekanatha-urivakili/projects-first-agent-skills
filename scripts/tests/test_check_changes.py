@@ -21,6 +21,7 @@ class ClassifyTests(unittest.TestCase):
         cases = {
             "README.md": KIT,
             ".agents/skills/req-start/SKILL.md": KIT,
+            ".agents/skills/dev-e2e-playwright/example.spec.ts": KIT,
             ".agents/kit-manifest.json": KIT,
             ".claude/settings.json": KIT,
             ".github/workflows/requirements.yml": KIT,
@@ -42,6 +43,8 @@ class ClassifyTests(unittest.TestCase):
             ".github/workflows/deploy.yml": PRODUCT,
             ".github/actions/deploy/action.yml": PRODUCT,
             ".claude/hooks/run.sh": PRODUCT,
+            ".agents/skills/foo/deploy.sh": PRODUCT,
+            ".claude/skills/foo/app.py": PRODUCT,
             "docs/site/server.js": PRODUCT,
             "docs/index.html": PRODUCT,
             "policies/opa/allow.rego": PRODUCT,
@@ -148,6 +151,7 @@ class GitTests(unittest.TestCase):
             self.assertEqual(cc.main([]), 2)
             self.assertEqual(cc.main(["--nope"]), 2)
             self.assertEqual(cc.main(["--base", "--output=x"]), 2)
+            self.assertEqual(cc.main(["--base", "main..other"]), 2)
             self.assertEqual(cc.main(["--base", "0" * 40, "--min-profile", "tiny"]), 2)
             self.assertEqual(cc.main(["--base", "0" * 40]), 1)
 

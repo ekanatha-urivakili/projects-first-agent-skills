@@ -30,6 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           gates=$(mktemp -d)
+          trap 'rm -rf "$gates"' EXIT
           if git cat-file -e "$BASE:scripts/check_changes.py" 2>/dev/null; then
             git archive "$BASE" scripts | tar -x -C "$gates"
           else

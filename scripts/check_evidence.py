@@ -23,12 +23,13 @@ TC_ID = re.compile(r"\bTC-\d+\b")
 def read_report(path):
     """Return {TC id: set of "passed", "failed", "skipped"} and any errors."""
     try:
-        data = path.read_bytes()
+        # Decode strictly as UTF-8 so UTF-16/UTF-32 cannot smuggle DTD/entity declarations.
+        text = path.read_bytes().decode("utf-8-sig")
         # A JUnit report needs neither, and both can be used to attack the parser.
-        if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+        if re.search(r"<!(?:DOCTYPE|ENTITY)\b", text, re.I):
             raise ValueError
-        cases = list(ET.fromstring(data).iter("testcase"))
-    except (OSError, ValueError, ET.ParseError):
+        cases = list(ET.fromstring(text).iter("testcase"))
+    except (OSError, UnicodeDecodeError, ValueError, ET.ParseError):
         return {}, [f"{path.name} is not a readable JUnit report"]
     if not cases:
         return {}, [f"{path.name} has no tests in it"]
@@ -45,24 +46,32 @@ def read_report(path):
     return results, []
 
 
+def _clean_value(value):
+    return bool(value) and "<fill:" not in value and "UNVERIFIED" not in value
+
+
 def manual_tests(folder):
-    """Ids of the manual tests, and those with a complete passing record."""
+    """Ids of the manual tests, those with a complete passing record, and any that failed."""
     path = folder / "05-test-plan.md"
     if not path.exists():
-        return set(), set()
-    manual, recorded = set(), set()
-    for header, row in delivery.tables(line for _, line in design.prose(path)):
-        ids = TC_ID.findall(row.get("test", ""))
+        return set(), set(), set()
+    manual, recorded, failed = set(), set(), set()
+    for _, row in delivery.tables(line for _, line in design.prose(path)):
         if row.get("automated or manual", "").lower() == "manual":
-            manual.update(ids)
-        if "checked by" in header and (
-            row.get("result", "").lower() == "passed"
-            and row.get("checked by")
-            and row.get("evidence")
+            manual.update(TC_ID.findall(row.get("test", "")))
+    for header, row in delivery.tables(delivery.sections(path).get("Manual results", [])):
+        ids = TC_ID.findall(row.get("test", ""))
+        result = row.get("result", "").lower()
+        if result == "failed":
+            failed.update(ids)
+        elif "checked by" in header and (
+            result == "passed"
+            and _clean_value(row.get("checked by", ""))
+            and _clean_value(row.get("evidence", ""))
             and delivery.DATE.fullmatch(row.get("date", ""))
         ):
             recorded.update(ids)
-    return manual, recorded
+    return manual, recorded, failed
 
 
 def check(folder, phase, reports):
@@ -85,10 +94,10 @@ def check(folder, phase, reports):
         errors += problems
         for key, outcomes in found.items():
             results.setdefault(key, set()).update(outcomes)
-    manual, recorded = manual_tests(folder)
+    manual, recorded, failed_manual = manual_tests(folder)
     for key in sorted(planned, key=lambda k: int(k[3:])):
         outcomes = results.get(key, set())
-        if "failed" in outcomes:
+        if "failed" in outcomes or key in failed_manual:
             errors.append(f"{key} failed")
         elif key in manual:
             if key not in recorded:

@@ -57,8 +57,7 @@ KIT_FILES = {
 # Only documents, pictures and agent skills. Everything else, such as a deployment script, is
 # product code.
 KIT_PATTERNS = re.compile(
-    r"\.agents/skills/.+"
-    r"|\.claude/skills/.+"
+    r"\.(?:agents|claude)/skills/(?:.+\.md|dev-e2e-playwright/(?:example\.spec|evidence|playwright\.config)\.ts)"
     r"|\.cursor/rules/.+\.mdc"
     r"|\.github/(?:instructions|prompts)/.+\.md"
     r"|\.github/ISSUE_TEMPLATE/.+\.(?:md|yml)"
@@ -141,7 +140,7 @@ def parse_args(args):
     if not options["--base"]:
         return None, "missing required option: --base SHA"
     for name in ("--base", "--head"):
-        if not re.fullmatch(r"[A-Za-z0-9][\w./-]*", options[name]):
+        if ".." in options[name] or not re.fullmatch(r"[A-Za-z0-9][\w./-]*", options[name]):
             return None, f"{name} is not a commit"
     profile = options["--min-profile"] or None
     if profile and profile not in requirements.PROFILES:

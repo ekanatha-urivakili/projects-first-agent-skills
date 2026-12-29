@@ -298,11 +298,10 @@ def plan_errors(path, stage, folder, required):
                 # Never print the value: it could be a real secret.
                 if secret == "yes" and not stored.startswith("stored in "):
                     errors.append(f"{where} {label} is a secret: write 'stored in <place>' only")
-    for cell in sorted(tickets(path)):
-        key = re.search(rf"\b{JIRA_KEY}\b", cell)
-        story = folder / "stories" / f"{key.group(0)}.md" if key else None
-        if story and story.exists() and not check_story(story, required)[0]:
-            errors.append(f"{path.name} includes {key.group(0)}, whose story is not READY")
+    for key in sorted(ticket_keys(path)):
+        story = folder / "stories" / f"{key}.md"
+        if story.exists() and not check_story(story, required)[0]:
+            errors.append(f"{path.name} includes {key}, whose story is not READY")
     return errors
 
 
@@ -310,6 +309,9 @@ def sign_off_errors(path, stage):
     errors, rows = [], {}
     for _, row in tables(sections(path).get("Sign-offs", [])):
         role = row.get("role", "").lower()
+        if not role:
+            errors.append(f"{path.name} sign-off row has no role")
+            continue
         if role in rows:
             errors.append(f"{path.name} sign-off {row['role']} is listed twice")
         rows[role] = row
