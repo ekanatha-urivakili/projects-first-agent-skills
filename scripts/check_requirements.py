@@ -66,11 +66,15 @@ ITEM_LIKE = re.compile(
 QUESTION = re.compile(r"- \[Q-\d+\] (?:(?:non-)?blocking: *\S|answered: *\S.*->\s*\S)")
 # Anything that looks like a question but breaks the format, so none is just ignored.
 QUESTION_LIKE = re.compile(
-    r"[\s>]*(?:"
+    r"^[\s>]*(?:"
     r"[*_`]*\[[*_`]*Q[\s-]*\d"
     r"|(?:[-*+]|\d+[.)]|#+|\|)\s*(?:\[[ xX]?\]\s*)?[*_`]*"
     r"(?:\[?[*_`]*Q[\s-]*\d|(?:non-)?blocking\b)"
-    r")",
+    r")"
+    # A line that starts with Q-1 or "Blocking:", whatever bullet or bracket comes first.
+    r"|^[\W_]*(?:Q-\d|(?:non-)?blocking[*_`\s]*:)"
+    # An id followed by its status, anywhere in the line.
+    r"|(?<![A-Za-z0-9])Q(?:uestion)?[\W_]*\d+[\W_]*(?:non-)?(?:blocking|answered)\b",
     re.I,
 )
 SOURCE_RE = re.compile(r"\bsource:\s*[^,)\s]")
@@ -122,14 +126,20 @@ def diff_confirmation(items, saved_items):
     return added, changed, removed
 
 
+def question_lines(path):
+    # Both question checks read lines the same way, so neither misses what the other accepts.
+    # utf-8-sig drops the byte order mark some Windows editors put before the first line.
+    return path.read_text(encoding="utf-8-sig").splitlines()
+
+
 def question_errors(folder=FOLDER):
     path = folder / "open-questions.md"
     if not path.exists():
         return []
     return [
         f"{path.name}:{number} not a valid question line"
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-        if QUESTION_LIKE.match(line) and not QUESTION.match(line)
+        for number, line in enumerate(question_lines(path), 1)
+        if QUESTION_LIKE.search(line) and not QUESTION.match(line)
     ]
 
 
@@ -210,14 +220,8 @@ def before_confirmation(items, folder=FOLDER, profile=DEFAULT_PROFILE):
                 errors.append(f"{where} {key} has an AC: line with an UNVERIFIED fact")
     questions = folder / "open-questions.md"
     if questions.exists():
-        errors += [
-            f"open question {m}"
-            for m in re.findall(
-                r"^- \[(Q-\d+)\] blocking:",
-                questions.read_text(encoding="utf-8"),
-                re.M,
-            )
-        ]
+        found = (re.match(r"- \[(Q-\d+)\] blocking:", line) for line in question_lines(questions))
+        errors += [f"open question {match.group(1)}" for match in found if match]
     else:
         errors.append("missing open-questions.md")
     review = folder / "07-readiness-review.md"

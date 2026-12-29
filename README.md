@@ -124,7 +124,7 @@ What `scripts/install.py` does safely:
 - Stops before changing anything if you edited a kit file, or already had a different file with the same name, and lists each one. Run it again with `--keep-local` or `--overwrite-local`.
 - Records what it installed in `.agents/kit-manifest.json`. Projects on v1.3.0 or older have no record, so their first upgrade lists every kit file that changed: commit first, use `--overwrite-local`, then check `git diff` for your own edits.
 - Seeds `requirements/open-questions.md` only if missing—never overwrites or deletes existing files in `requirements/` or `design/`.
-- Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules.
+- Merges into existing `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` using idempotent sentinel markers instead of overwriting your rules. Put your own rules outside the markers: an edit between them counts as a local edit and stops the upgrade.
 - Deep-merges `.claude/settings.json` `permissions.deny` rules without dropping your existing permissions.
 
 ---

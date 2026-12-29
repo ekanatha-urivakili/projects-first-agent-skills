@@ -148,6 +148,17 @@ class CheckRequirementsTests(unittest.TestCase):
             "- blocking: who pays?",
             "- [Q-1] blocking:",
             "- [Q-1] answered: who pays?",
+            "- [ Q-1] blocking: who pays?",
+            "- (Q-1) blocking: who pays?",
+            "Q-1 blocking: who pays?",
+            "Q-1: who pays?",
+            "**Q-1** (blocking) who pays?",
+            "\u2022 [Q-1] blocking: who pays?",
+            "\u2013 [Q-1] blocking: who pays?",
+            "a) [Q-1] blocking: who pays?",
+            "| 1 | Q-1 | blocking | who pays? |",
+            "- Question 1 blocking: who pays?",
+            "Blocking: who pays?",
         )
         good = (
             "# Open questions",
@@ -155,6 +166,8 @@ class CheckRequirementsTests(unittest.TestCase):
             "- [Q-1] answered: Who pays? -> The team (Ada, 2026-12-29)",
             "- [Q-2] non-blocking: Dark mode?",
             "  It depends on Q-1.",
+            "Blocking questions stop the gate.",
+            "See FAQ 1 for the answered ones.",
         )
         with tempfile.TemporaryDirectory() as tmp:
             folder = pathlib.Path(tmp)
@@ -167,6 +180,19 @@ class CheckRequirementsTests(unittest.TestCase):
                         ["open-questions.md:2 not a valid question line"])
             questions.write_text("\n".join(good) + "\n", encoding="utf-8")
             self.assertEqual(cr.structure(folder)[1], [])
+
+    def test_blocking_question_is_found_after_a_byte_order_mark_or_odd_line_break(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            write_valid_requirements(folder)
+            items, _ = cr.structure(folder)
+            for before in ("\ufeff", "# Open\x0c", "# Open\x0b", "# Open\u2028"):
+                with self.subTest(before=before):
+                    (folder / "open-questions.md").write_text(
+                        before + "- [Q-1] blocking: who pays?\n", encoding="utf-8")
+                    self.assertEqual(cr.question_errors(folder), [])
+                    self.assertEqual(
+                        cr.before_confirmation(items, folder), ["open question Q-1"])
 
     def test_must_checks_acceptance_criteria_for_unverified_facts(self):
         with tempfile.TemporaryDirectory() as tmp:

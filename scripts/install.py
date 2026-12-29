@@ -7,7 +7,8 @@ Usage:
 
 Safety guarantees:
   - Never overwrites existing AGENTS.md, CLAUDE.md, or .github/copilot-instructions.md;
-    merges using idempotent sentinel markers instead.
+    merges using idempotent sentinel markers instead. Your text outside the markers is
+    never touched. An edit between them counts as a local edit, like any other kit file.
   - Deep-merges .claude/settings.json permissions.deny without dropping existing rules.
   - Never modifies or deletes existing user files in requirements/ or design/.
   - Stops before writing anything if a kit file was edited in the target, or a file with
@@ -172,6 +173,20 @@ def install(target, source=ROOT, dry_run=False, local="stop"):
             record("CREATE", rel)
             copies.append((src_file, dst_file))
         manifest[rel] = new
+    # The marked block in a merged file belongs to the kit, so it can hold local edits too.
+    for rel in MERGE_MD_FILES:
+        if not (source / rel).exists() or not (target / rel).exists():
+            continue
+        existing = (target / rel).read_text(encoding="utf-8")
+        merged, status = merge_markdown(existing, (source / rel).read_text(encoding="utf-8"))
+        block = MARKER_RE.search(existing)
+        if status == "MERGE" and block and digest(block[0].encode()) != installed.get(rel):
+            conflicts.append(rel)
+            if local != "overwrite":
+                continue
+        block = MARKER_RE.search(merged)
+        if block:
+            manifest[rel] = digest(block[0].encode())
     if conflicts and local == "stop":
         raise LocalEdits(conflicts)
     if local == "keep":
@@ -210,7 +225,7 @@ def install(target, source=ROOT, dry_run=False, local="stop"):
     # 4. Merge markdown instruction files safely
     for rel_md in MERGE_MD_FILES:
         src_md = source / rel_md
-        if not src_md.exists():
+        if not src_md.exists() or (local == "keep" and rel_md in conflicts):
             continue
         dst_md = target / rel_md
         kit_text = src_md.read_text(encoding="utf-8")
